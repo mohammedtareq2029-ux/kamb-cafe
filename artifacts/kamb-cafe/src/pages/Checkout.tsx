@@ -131,7 +131,7 @@ export default function Checkout() {
                     >
                       <div className="flex-1 min-w-0">
                         <p className="font-bold text-[#03045e] text-sm truncate">{item.name}</p>
-                        <p className="text-[#0096c7] font-semibold text-sm">{item.price} ر.س</p>
+                        <p className="text-[#0096c7] font-semibold text-sm">{item.price} ج.م</p>
                       </div>
                       {/* Quantity controls */}
                       <div className="flex items-center gap-2">
@@ -162,15 +162,15 @@ export default function Checkout() {
                 <div className="border-t border-[#ade8f4] pt-4 mt-2">
                   <div className="flex justify-between items-center text-[#0077b6] text-sm mb-1">
                     <span>المجموع الفرعي</span>
-                    <span>{totalPrice} ر.س</span>
+                    <span>{totalPrice} ج.م</span>
                   </div>
                   <div className="flex justify-between items-center text-[#0077b6] text-sm mb-3">
                     <span>رسوم التوصيل</span>
-                    <span>15 ر.س</span>
+                    <span>15 ج.م</span>
                   </div>
                   <div className="flex justify-between items-center font-black text-[#03045e] text-lg">
                     <span>الإجمالي</span>
-                    <span>{totalPrice + 15} ر.س</span>
+                    <span>{totalPrice + 15} ج.م</span>
                   </div>
                 </div>
               </div>
@@ -277,7 +277,7 @@ export default function Checkout() {
                 disabled={isSubmitting || items.length === 0}
                 className="w-full py-5 rounded-xl bg-[#0096c7] text-white text-xl font-bold transition-all hover:-translate-y-1 hover:shadow-[0_8px_25px_rgba(0,150,199,0.4)] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
               >
-                {isSubmitting ? 'جاري المعالجة...' : `تأكيد الدفع والطلب — ${totalPrice + 15} ر.س`}
+                {isSubmitting ? 'جاري المعالجة...' : `تأكيد الدفع والطلب — ${totalPrice + 15} ج.م`}
               </button>
             </form>
           </motion.div>
