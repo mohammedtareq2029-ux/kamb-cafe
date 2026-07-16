@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "KAMB Cafe"
+version = "1.0.0"
+id = "artifacts/kamb-cafe"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24674
+
+[services.development]
+run = "pnpm --filter @workspace/kamb-cafe run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/kamb-cafe", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/kamb-cafe/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24674"
+BASE_PATH = "/"
