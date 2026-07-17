@@ -5,6 +5,7 @@ import NotFound from '@/pages/not-found';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 import Home from '@/pages/Home';
 import Cart from '@/pages/Cart';
+import Address from '@/pages/Address';
 import Checkout from '@/pages/Checkout';
 import { CartProvider } from '@/context/CartContext';
 import { AuthProvider } from '@/context/AuthContext';
@@ -17,6 +18,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/cart" component={Cart} />
+      <Route path="/address" component={Address} />
       <Route path="/checkout" component={Checkout} />
       <Route component={NotFound} />
     </Switch>

@@ -193,7 +193,7 @@ export default function Cart() {
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.97 }}
-              onClick={() => navigate('/checkout')}
+              onClick={() => navigate('/address')}
               className="w-full py-4 rounded-xl bg-[#0096c7] text-white font-black text-base hover:bg-[#0077b6] hover:shadow-[0_8px_24px_rgba(0,150,199,0.4)] transition-all flex items-center justify-center gap-2"
             >
               المتابعة للدفع

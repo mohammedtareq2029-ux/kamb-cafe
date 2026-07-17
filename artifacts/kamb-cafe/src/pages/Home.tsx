@@ -6,7 +6,7 @@ import { ShoppingCart, Plus, LogOut, ChevronDown } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import AuthModal from '@/components/AuthModal';
-import beachHero from '@/assets/beach-hero_2.jpg';
+import beachHero from '@/assets/beach-hero_3.jpg';
 
 const CATEGORIES = ['الكل', 'مشروبات ساخنة', 'مشروبات باردة', 'حلويات', 'وجبات خفيفة'];
 
