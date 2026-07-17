@@ -135,6 +135,47 @@ export default function Home() {
         <div className="absolute inset-0 bg-gradient-to-b from-[#03045e]/55 via-[#0096c7]/20 to-[#03045e]/70" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_60%,rgba(173,232,244,0.18)_0%,transparent_70%)] animate-pulse" />
 
+        {/* ── Top banner — edge-to-edge ── */}
+        <motion.div
+          initial={{ opacity: 0, y: -40 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, ease: 'easeOut' }}
+          className="absolute top-20 inset-x-0 z-10 flex items-center justify-center gap-4 py-3 px-6"
+          style={{
+            background: 'linear-gradient(135deg, #03045e 0%, #023e8a 50%, #03045e 100%)',
+            borderBottom: '2px solid rgba(173,232,244,0.35)',
+          }}
+        >
+          {/* Left rope decoration */}
+          <div className="flex items-center gap-2 flex-1">
+            <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#ade8f4]/50 to-[#ade8f4]/80" />
+            <span className="text-[#ade8f4]/60 text-lg">⚓</span>
+          </div>
+
+          {/* Main text */}
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="text-[#ade8f4] text-xs tracking-[0.3em] uppercase font-semibold opacity-70">— —</span>
+            <h2
+              className="text-white font-black tracking-[0.18em] uppercase whitespace-nowrap"
+              style={{
+                fontSize: 'clamp(1rem, 2.5vw, 1.6rem)',
+                textShadow: '0 0 20px rgba(0,150,199,0.6)',
+                fontFamily: 'Georgia, serif',
+                letterSpacing: '0.22em',
+              }}
+            >
+              KAMB <span style={{ color: '#ade8f4' }}>CAFÉ</span>
+            </h2>
+            <span className="text-[#ade8f4] text-xs tracking-[0.3em] uppercase font-semibold opacity-70">— —</span>
+          </div>
+
+          {/* Right rope decoration */}
+          <div className="flex items-center gap-2 flex-1">
+            <span className="text-[#ade8f4]/60 text-lg">☕</span>
+            <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#ade8f4]/50 to-[#ade8f4]/80" />
+          </div>
+        </motion.div>
+
         <div className="relative z-10 text-center px-6 max-w-4xl mx-auto">
           <motion.h1
             initial={{ opacity: 0, scale: 0.85, y: 20 }}
