@@ -1,9 +1,9 @@
-import { useRef } from 'react';
-import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
+import { useRef, useState } from 'react';
+import { motion, useScroll, useTransform, useSpring, AnimatePresence } from 'framer-motion';
 import { Phone, MapPin, Clock, Instagram, Facebook } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
 
-const MENU_DATA = {
+const MENU_DATA: Record<string, { name: string; price: number }[]> = {
   'مشروبات ساخنة': [
     { name: 'إسبريسو', price: 35 },
     { name: 'لاتيه', price: 50 },
@@ -28,8 +28,26 @@ const MENU_DATA = {
   ],
 };
 
+const FILTER_BUTTONS = [
+  { label: 'الكل', key: 'الكل' },
+  { label: 'مشروبات ساخنة', key: 'مشروبات ساخنة' },
+  { label: 'مشروبات باردة وماتشا', key: 'مشروبات باردة وماتشا' },
+  { label: 'حلويات وخفايف', key: 'حلويات وخفايف' },
+];
+
+function getFilteredCategories(active: string): [string, { name: string; price: number }[]][] {
+  if (active === 'الكل') return Object.entries(MENU_DATA);
+  if (active === 'حلويات وخفايف') {
+    return Object.entries(MENU_DATA).filter(
+      ([cat]) => cat === 'الحلويات' || cat === 'سندوتشات وخفايف'
+    );
+  }
+  return Object.entries(MENU_DATA).filter(([cat]) => cat === active);
+}
+
 export default function Home() {
   const heroRef = useRef<HTMLDivElement>(null);
+  const [activeFilter, setActiveFilter] = useState('الكل');
   const { scrollY } = useScroll();
 
   const rawParallax = useTransform(scrollY, [0, 800], [0, 250]);
@@ -41,6 +59,8 @@ export default function Home() {
     const element = document.getElementById(id);
     element?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  const filtered = getFilteredCategories(activeFilter);
 
   return (
     <div className="min-h-screen bg-[#f0f9ff] text-[#0c2d4a]">
@@ -76,8 +96,6 @@ export default function Home() {
           <img src={beachHero} alt="كامب كافيه" className="w-full h-full object-cover" />
         </motion.div>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0c2d4a]/65 via-[#0369a1]/30 to-[#0c2d4a]/75" />
-
-        {/* Icy shimmer overlay */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_60%,rgba(186,230,253,0.15)_0%,transparent_70%)]" />
 
         <div className="relative z-10 text-center px-6 max-w-5xl mx-auto">
@@ -135,12 +153,14 @@ export default function Home() {
       {/* ─── MENU SECTION ─── */}
       <section id="menu" className="py-24 px-6 w-full">
         <div className="max-w-6xl mx-auto">
+
+          {/* Section heading */}
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: '-100px' }}
             transition={{ duration: 0.7 }}
-            className="text-center mb-16"
+            className="text-center mb-12"
           >
             <p className="text-[#0ea5e9] font-bold tracking-widest uppercase text-sm mb-4">ما نقدمه لكم</p>
             <h2 className="text-5xl md:text-6xl font-black text-[#0c2d4a] inline-block relative pb-6">
@@ -149,43 +169,98 @@ export default function Home() {
             </h2>
           </motion.div>
 
-          <div className="grid md:grid-cols-2 gap-12">
-            {Object.entries(MENU_DATA).map(([category, items], catIndex) => (
-              <motion.div
-                key={category}
-                initial={{ opacity: 0, y: 40 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-80px' }}
-                transition={{ duration: 0.6, delay: catIndex * 0.1 }}
-                className="bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgba(12,45,74,0.07)] border border-[#bae6fd]"
-              >
-                <h3 className="text-2xl font-black text-[#0369a1] mb-6 pb-4 border-b-2 border-[#38bdf8]">
-                  {category}
-                </h3>
+          {/* ── FILTER BUTTONS ── */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.55 }}
+            className="flex flex-wrap justify-center gap-3 mb-14"
+          >
+            {FILTER_BUTTONS.map((btn) => {
+              const isActive = activeFilter === btn.key;
+              return (
+                <motion.button
+                  key={btn.key}
+                  onClick={() => setActiveFilter(btn.key)}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative min-w-[7rem] px-6 py-3.5 rounded-full text-base md:text-lg font-bold transition-all duration-250 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]"
+                  style={{
+                    background: isActive
+                      ? 'linear-gradient(135deg, #38bdf8 0%, #34d399 100%)'
+                      : '#ffffff',
+                    color: isActive ? '#0c2d4a' : '#0369a1',
+                    border: isActive ? '2px solid transparent' : '2px solid #bae6fd',
+                    boxShadow: isActive
+                      ? '0 8px 24px rgba(56,189,248,0.38), 0 2px 6px rgba(52,211,153,0.22)'
+                      : '0 2px 8px rgba(12,45,74,0.06)',
+                    transform: isActive ? 'translateY(-3px)' : 'translateY(0)',
+                  }}
+                >
+                  {/* Active glow ring */}
+                  {isActive && (
+                    <motion.span
+                      layoutId="filter-pill"
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        background: 'linear-gradient(135deg, #38bdf8 0%, #34d399 100%)',
+                        zIndex: -1,
+                      }}
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    />
+                  )}
+                  {btn.label}
+                </motion.button>
+              );
+            })}
+          </motion.div>
 
-                <div className="space-y-4">
-                  {items.map((item, idx) => (
-                    <motion.div
-                      key={idx}
-                      initial={{ opacity: 0, x: -20 }}
-                      whileInView={{ opacity: 1, x: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.4, delay: idx * 0.05 }}
-                      className="flex items-center justify-between py-3 border-b border-[#e0f2fe] last:border-0 group hover:bg-[#e0f2fe]/60 rounded-lg px-3 -mx-3 transition-colors"
-                    >
-                      <span className="text-[#0c2d4a] font-semibold text-lg group-hover:text-[#0369a1] transition-colors">
-                        {item.name}
-                      </span>
-                      <span className="text-[#0369a1] font-black text-xl">
-                        {item.price}
-                        <span className="text-sm font-bold mr-1">ج.م</span>
-                      </span>
-                    </motion.div>
-                  ))}
-                </div>
-              </motion.div>
-            ))}
-          </div>
+          {/* ── MENU CARDS (animated on filter change) ── */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeFilter}
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -18 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className="grid md:grid-cols-2 gap-12"
+            >
+              {filtered.map(([category, items], catIndex) => (
+                <motion.div
+                  key={category}
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: catIndex * 0.08 }}
+                  className="bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgba(12,45,74,0.07)] border border-[#bae6fd]"
+                >
+                  <h3 className="text-2xl font-black text-[#0369a1] mb-6 pb-4 border-b-2 border-[#38bdf8]">
+                    {category}
+                  </h3>
+
+                  <div className="space-y-4">
+                    {items.map((item, idx) => (
+                      <motion.div
+                        key={idx}
+                        initial={{ opacity: 0, x: -16 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.35, delay: idx * 0.05 }}
+                        className="flex items-center justify-between py-3 border-b border-[#e0f2fe] last:border-0 group hover:bg-[#e0f2fe]/60 rounded-lg px-3 -mx-3 transition-colors"
+                      >
+                        <span className="text-[#0c2d4a] font-semibold text-lg group-hover:text-[#0369a1] transition-colors">
+                          {item.name}
+                        </span>
+                        <span className="text-[#0369a1] font-black text-xl">
+                          {item.price}
+                          <span className="text-sm font-bold mr-1">ج.م</span>
+                        </span>
+                      </motion.div>
+                    ))}
+                  </div>
+                </motion.div>
+              ))}
+            </motion.div>
+          </AnimatePresence>
+
         </div>
       </section>
 
