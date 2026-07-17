@@ -164,7 +164,7 @@ ${itemsList}
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-2xl">☕</span>
-            <span className="text-2xl font-black text-[#0369a1] tracking-tight">Kamb Cafe</span>
+            <span className="text-2xl font-black text-[#0369a1] tracking-widest">KAMB</span>
           </div>
 
           <nav className="flex items-center gap-6 text-base font-bold">
@@ -235,12 +235,52 @@ ${itemsList}
         <div className="absolute inset-0 bg-gradient-to-b from-[#0c2d4a]/65 via-[#0369a1]/30 to-[#0c2d4a]/75" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_60%,rgba(186,230,253,0.15)_0%,transparent_70%)]" />
 
-        <div className="relative z-10 text-center px-6 max-w-5xl mx-auto">
+        <div className="relative z-10 text-center px-6 max-w-5xl mx-auto mt-20 sm:mt-28">
+
+          {/* ── KAMB Premium Logo ── */}
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
+            className="flex flex-col items-center justify-center gap-2 mb-6"
+          >
+            {/* Decorative top line */}
+            <div className="flex items-center gap-3 w-full justify-center">
+              <span className="flex-1 max-w-[60px] sm:max-w-[100px] h-px bg-gradient-to-r from-transparent to-[#38bdf8]/70 rounded-full" />
+              <span className="text-[#7dd3fc] text-xs font-bold tracking-[0.35em] uppercase opacity-90">est. 2024</span>
+              <span className="flex-1 max-w-[60px] sm:max-w-[100px] h-px bg-gradient-to-l from-transparent to-[#38bdf8]/70 rounded-full" />
+            </div>
+
+            {/* KAMB wordmark */}
+            <h2
+              className="text-[clamp(4rem,18vw,10rem)] font-black tracking-[0.18em] leading-none select-none"
+              style={{
+                background: 'linear-gradient(135deg, #ffffff 0%, #bae6fd 40%, #38bdf8 70%, #7dd3fc 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                backgroundClip: 'text',
+                textShadow: 'none',
+                filter: 'drop-shadow(0 6px 24px rgba(56,189,248,0.45))',
+              }}
+            >
+              KAMB
+            </h2>
+
+            {/* Subtitle tag */}
+            <div className="flex items-center gap-2">
+              <span className="w-5 h-px bg-[#38bdf8]/60" />
+              <span className="text-[#bae6fd] text-[0.65rem] sm:text-xs font-bold tracking-[0.3em] uppercase">Summer Café</span>
+              <span className="text-[#34d399] text-base">✦</span>
+              <span className="text-[#bae6fd] text-[0.65rem] sm:text-xs font-bold tracking-[0.3em] uppercase">Heliopolis</span>
+              <span className="w-5 h-px bg-[#38bdf8]/60" />
+            </div>
+          </motion.div>
+
           <motion.h1
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-            className="text-6xl md:text-8xl font-black text-white leading-tight mb-6"
+            transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
+            className="text-3xl sm:text-5xl md:text-6xl font-black text-white leading-tight mb-6"
             style={{ textShadow: '0 4px 30px rgba(12,45,74,0.5)' }}
           >
             أهلاً بكم في كامب كافيه
