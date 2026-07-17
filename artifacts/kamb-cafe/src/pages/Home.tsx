@@ -6,7 +6,7 @@ import { ShoppingCart, Plus, LogOut, ChevronDown } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import AuthModal from '@/components/AuthModal';
-import beachHero from '@/assets/beach-hero.jpg';
+import beachHero from '@/assets/beach-hero_2.jpg';
 
 const CATEGORIES = ['الكل', 'مشروبات ساخنة', 'مشروبات باردة', 'حلويات', 'وجبات خفيفة'];
 
@@ -350,7 +350,7 @@ export default function Home() {
             className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
           >
             <motion.button
-              onClick={() => navigate('/checkout')}
+              onClick={() => navigate('/cart')}
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               className="flex items-center gap-3 px-7 py-4 rounded-full bg-[#03045e] text-white shadow-[0_8px_32px_rgba(3,4,94,0.38)] font-bold text-base"
