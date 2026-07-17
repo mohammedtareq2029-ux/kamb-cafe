@@ -31,11 +31,11 @@ const MENU_DATA = {
 export default function Home() {
   const heroRef = useRef<HTMLDivElement>(null);
   const { scrollY } = useScroll();
-  
+
   const rawParallax = useTransform(scrollY, [0, 800], [0, 250]);
   const parallaxY = useSpring(rawParallax, { stiffness: 50, damping: 20 });
-  const headerBg = useTransform(scrollY, [0, 100], ['rgba(255,255,255,0)', 'rgba(255,255,255,0.97)']);
-  const headerShadow = useTransform(scrollY, [0, 100], ['0 0 0 rgba(0,0,0,0)', '0 4px 24px rgba(59,47,38,0.08)']);
+  const headerBg = useTransform(scrollY, [0, 100], ['rgba(240,249,255,0)', 'rgba(240,249,255,0.97)']);
+  const headerShadow = useTransform(scrollY, [0, 100], ['0 0 0 rgba(0,0,0,0)', '0 4px 24px rgba(12,45,74,0.08)']);
 
   const scrollToSection = (id: string) => {
     const element = document.getElementById(id);
@@ -43,8 +43,8 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf8f5] text-[#3b2f26]">
-      
+    <div className="min-h-screen bg-[#f0f9ff] text-[#0c2d4a]">
+
       {/* ─── HEADER ─── */}
       <motion.header
         style={{ backgroundColor: headerBg, boxShadow: headerShadow }}
@@ -53,17 +53,17 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-2xl">☕</span>
-            <span className="text-2xl font-black text-[#6b4423] tracking-tight">Kamb Cafe</span>
+            <span className="text-2xl font-black text-[#0369a1] tracking-tight">Kamb Cafe</span>
           </div>
-          
+
           <nav className="flex items-center gap-8 text-base font-bold">
-            <button onClick={() => scrollToSection('home')} className="text-[#8b6f47] hover:text-[#6b4423] transition-colors">
+            <button onClick={() => scrollToSection('home')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">
               الرئيسية
             </button>
-            <button onClick={() => scrollToSection('menu')} className="text-[#8b6f47] hover:text-[#6b4423] transition-colors">
+            <button onClick={() => scrollToSection('menu')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">
               المنيو
             </button>
-            <button onClick={() => scrollToSection('contact')} className="text-[#8b6f47] hover:text-[#6b4423] transition-colors">
+            <button onClick={() => scrollToSection('contact')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">
               فروعنا والتواصل
             </button>
           </nav>
@@ -75,15 +75,18 @@ export default function Home() {
         <motion.div style={{ y: parallaxY }} className="absolute inset-0 scale-110 origin-center">
           <img src={beachHero} alt="كامب كافيه" className="w-full h-full object-cover" />
         </motion.div>
-        <div className="absolute inset-0 bg-gradient-to-b from-[#3b2f26]/70 via-[#6b4423]/40 to-[#3b2f26]/80" />
-        
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0c2d4a]/65 via-[#0369a1]/30 to-[#0c2d4a]/75" />
+
+        {/* Icy shimmer overlay */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_60%,rgba(186,230,253,0.15)_0%,transparent_70%)]" />
+
         <div className="relative z-10 text-center px-6 max-w-5xl mx-auto">
           <motion.h1
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-            className="text-6xl md:text-8xl font-black text-[#fef6e4] leading-tight mb-6"
-            style={{ textShadow: '0 4px 30px rgba(0,0,0,0.4)' }}
+            className="text-6xl md:text-8xl font-black text-white leading-tight mb-6"
+            style={{ textShadow: '0 4px 30px rgba(12,45,74,0.5)' }}
           >
             أهلاً بكم في كامب كافيه
           </motion.h1>
@@ -92,7 +95,7 @@ export default function Home() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.9, delay: 0.3 }}
-            className="text-xl md:text-2xl text-[#fef6e4]/95 font-semibold mb-12 leading-relaxed max-w-3xl mx-auto"
+            className="text-xl md:text-2xl text-[#bae6fd]/95 font-semibold mb-12 leading-relaxed max-w-3xl mx-auto"
           >
             مساحتكم الهادئة لفنجان قهوة مظبوط ومشروبات مبتكرة تناسب يومكم
           </motion.p>
@@ -104,7 +107,7 @@ export default function Home() {
           >
             <button
               onClick={() => scrollToSection('menu')}
-              className="inline-flex items-center justify-center px-12 py-5 rounded-full bg-[#d4a574] text-[#3b2f26] text-lg font-black transition-all hover:bg-[#e0b685] hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(212,165,116,0.4)] active:scale-95"
+              className="inline-flex items-center justify-center px-12 py-5 rounded-full bg-[#38bdf8] text-[#0c2d4a] text-lg font-black transition-all hover:bg-[#7dd3fc] hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(56,189,248,0.45)] active:scale-95"
             >
               تصفح المنيو
             </button>
@@ -113,15 +116,15 @@ export default function Home() {
 
         {/* Decorative bottom curve */}
         <div className="absolute bottom-0 inset-x-0 leading-none pointer-events-none">
-          <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className="w-full h-32 fill-[#faf8f5]">
+          <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className="w-full h-32 fill-[#f0f9ff]">
             <motion.path
               d="M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z"
-              animate={{ 
+              animate={{
                 d: [
                   'M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z',
                   'M0,50 C360,20 720,100 1080,50 C1260,30 1380,90 1440,50 L1440,120 L0,120 Z',
                   'M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z',
-                ]
+                ],
               }}
               transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
             />
@@ -139,10 +142,10 @@ export default function Home() {
             transition={{ duration: 0.7 }}
             className="text-center mb-16"
           >
-            <p className="text-[#8b6f47] font-bold tracking-widest uppercase text-sm mb-4">ما نقدمه لكم</p>
-            <h2 className="text-5xl md:text-6xl font-black text-[#3b2f26] inline-block relative pb-6">
+            <p className="text-[#0ea5e9] font-bold tracking-widest uppercase text-sm mb-4">ما نقدمه لكم</p>
+            <h2 className="text-5xl md:text-6xl font-black text-[#0c2d4a] inline-block relative pb-6">
               قائمة المشروبات والمأكولات
-              <span className="absolute bottom-0 left-1/4 right-1/4 h-1.5 bg-gradient-to-r from-transparent via-[#d4a574] to-transparent rounded-full" />
+              <span className="absolute bottom-0 left-1/4 right-1/4 h-1.5 bg-gradient-to-r from-transparent via-[#38bdf8] to-transparent rounded-full" />
             </h2>
           </motion.div>
 
@@ -154,12 +157,12 @@ export default function Home() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-80px' }}
                 transition={{ duration: 0.6, delay: catIndex * 0.1 }}
-                className="bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgba(59,47,38,0.08)] border border-[#e8dcc8]"
+                className="bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgba(12,45,74,0.07)] border border-[#bae6fd]"
               >
-                <h3 className="text-2xl font-black text-[#6b4423] mb-6 pb-4 border-b-2 border-[#d4a574]">
+                <h3 className="text-2xl font-black text-[#0369a1] mb-6 pb-4 border-b-2 border-[#38bdf8]">
                   {category}
                 </h3>
-                
+
                 <div className="space-y-4">
                   {items.map((item, idx) => (
                     <motion.div
@@ -168,12 +171,12 @@ export default function Home() {
                       whileInView={{ opacity: 1, x: 0 }}
                       viewport={{ once: true }}
                       transition={{ duration: 0.4, delay: idx * 0.05 }}
-                      className="flex items-center justify-between py-3 border-b border-[#f5ede0] last:border-0 group hover:bg-[#fef6e4]/50 rounded-lg px-3 -mx-3 transition-colors"
+                      className="flex items-center justify-between py-3 border-b border-[#e0f2fe] last:border-0 group hover:bg-[#e0f2fe]/60 rounded-lg px-3 -mx-3 transition-colors"
                     >
-                      <span className="text-[#3b2f26] font-semibold text-lg group-hover:text-[#6b4423] transition-colors">
+                      <span className="text-[#0c2d4a] font-semibold text-lg group-hover:text-[#0369a1] transition-colors">
                         {item.name}
                       </span>
-                      <span className="text-[#8b6f47] font-black text-xl">
+                      <span className="text-[#0369a1] font-black text-xl">
                         {item.price}
                         <span className="text-sm font-bold mr-1">ج.م</span>
                       </span>
@@ -187,7 +190,7 @@ export default function Home() {
       </section>
 
       {/* ─── CONTACT SECTION ─── */}
-      <section id="contact" className="py-24 px-6 w-full bg-gradient-to-b from-[#faf8f5] to-[#f5ede0]">
+      <section id="contact" className="py-24 px-6 w-full bg-gradient-to-b from-[#f0f9ff] to-[#e0f2fe]">
         <div className="max-w-5xl mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -196,10 +199,10 @@ export default function Home() {
             transition={{ duration: 0.7 }}
             className="text-center mb-16"
           >
-            <p className="text-[#8b6f47] font-bold tracking-widest uppercase text-sm mb-4">نورونا</p>
-            <h2 className="text-5xl md:text-6xl font-black text-[#3b2f26] inline-block relative pb-6">
+            <p className="text-[#0ea5e9] font-bold tracking-widest uppercase text-sm mb-4">نورونا</p>
+            <h2 className="text-5xl md:text-6xl font-black text-[#0c2d4a] inline-block relative pb-6">
               فروعنا وتواصل معنا
-              <span className="absolute bottom-0 left-1/4 right-1/4 h-1.5 bg-gradient-to-r from-transparent via-[#d4a574] to-transparent rounded-full" />
+              <span className="absolute bottom-0 left-1/4 right-1/4 h-1.5 bg-gradient-to-r from-transparent via-[#38bdf8] to-transparent rounded-full" />
             </h2>
           </motion.div>
 
@@ -208,50 +211,50 @@ export default function Home() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="bg-white rounded-3xl p-10 shadow-[0_12px_40px_rgba(59,47,38,0.1)] border-2 border-[#e8dcc8]"
+            className="bg-white rounded-3xl p-10 shadow-[0_12px_40px_rgba(12,45,74,0.09)] border-2 border-[#bae6fd]"
           >
             <div className="grid md:grid-cols-3 gap-8">
               <div className="flex flex-col items-center text-center space-y-3">
-                <div className="w-16 h-16 rounded-full bg-[#d4a574]/20 flex items-center justify-center mb-2">
-                  <MapPin className="w-7 h-7 text-[#6b4423]" />
+                <div className="w-16 h-16 rounded-full bg-[#bae6fd]/60 flex items-center justify-center mb-2">
+                  <MapPin className="w-7 h-7 text-[#0369a1]" />
                 </div>
-                <h3 className="text-lg font-black text-[#3b2f26]">العنوان</h3>
-                <p className="text-[#6b4423] font-semibold leading-relaxed">
+                <h3 className="text-lg font-black text-[#0c2d4a]">العنوان</h3>
+                <p className="text-[#0369a1] font-semibold leading-relaxed">
                   مصر الجديدة، النزهة
                 </p>
               </div>
 
               <div className="flex flex-col items-center text-center space-y-3">
-                <div className="w-16 h-16 rounded-full bg-[#d4a574]/20 flex items-center justify-center mb-2">
-                  <Clock className="w-7 h-7 text-[#6b4423]" />
+                <div className="w-16 h-16 rounded-full bg-[#bae6fd]/60 flex items-center justify-center mb-2">
+                  <Clock className="w-7 h-7 text-[#0369a1]" />
                 </div>
-                <h3 className="text-lg font-black text-[#3b2f26]">مواعيد العمل</h3>
-                <p className="text-[#6b4423] font-semibold leading-relaxed">
+                <h3 className="text-lg font-black text-[#0c2d4a]">مواعيد العمل</h3>
+                <p className="text-[#0369a1] font-semibold leading-relaxed">
                   يومياً من 8 صباحاً<br />حتى 12 منتصف الليل
                 </p>
               </div>
 
               <div className="flex flex-col items-center text-center space-y-3">
-                <div className="w-16 h-16 rounded-full bg-[#d4a574]/20 flex items-center justify-center mb-2">
-                  <Phone className="w-7 h-7 text-[#6b4423]" />
+                <div className="w-16 h-16 rounded-full bg-[#bae6fd]/60 flex items-center justify-center mb-2">
+                  <Phone className="w-7 h-7 text-[#0369a1]" />
                 </div>
-                <h3 className="text-lg font-black text-[#3b2f26]">رقم الهاتف</h3>
-                <p className="text-[#6b4423] font-semibold" dir="ltr">
+                <h3 className="text-lg font-black text-[#0c2d4a]">رقم الهاتف</h3>
+                <p className="text-[#0369a1] font-semibold" dir="ltr">
                   01xxxxxxxxx
                 </p>
               </div>
             </div>
 
-            <div className="mt-10 pt-8 border-t-2 border-[#e8dcc8] flex items-center justify-center gap-6">
-              <a 
-                href="#" 
-                className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#d4a574] to-[#c9935c] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95"
+            <div className="mt-10 pt-8 border-t-2 border-[#bae6fd] flex items-center justify-center gap-6">
+              <a
+                href="#"
+                className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95"
               >
                 <Instagram className="w-5 h-5" />
                 الانستجرام
               </a>
-              <a 
-                href="#" 
+              <a
+                href="#"
                 className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#4267B2] to-[#385898] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95"
               >
                 <Facebook className="w-5 h-5" />
@@ -263,7 +266,7 @@ export default function Home() {
       </section>
 
       {/* ─── FOOTER ─── */}
-      <footer className="mt-auto bg-[#3b2f26] py-8 text-center text-[#fef6e4] border-t-4 border-[#6b4423]">
+      <footer className="mt-auto bg-[#0c2d4a] py-8 text-center text-white border-t-4 border-[#0369a1]">
         <p className="font-bold text-lg tracking-wide">
           جميع الحقوق محفوظة © كامب كافيه 2026
         </p>
