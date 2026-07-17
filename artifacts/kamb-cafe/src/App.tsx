@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Route, Switch } from 'wouter';
+import { AuthProvider } from '@/contexts/AuthContext';
 import Home  from '@/pages/Home';
 import Admin from '@/pages/Admin';
 
@@ -10,10 +11,12 @@ function App() {
   }, []);
 
   return (
-    <Switch>
-      <Route path="/admin" component={Admin} />
-      <Route path="/"      component={Home}  />
-    </Switch>
+    <AuthProvider>
+      <Switch>
+        <Route path="/admin" component={Admin} />
+        <Route path="/"      component={Home}  />
+      </Switch>
+    </AuthProvider>
   );
 }
 

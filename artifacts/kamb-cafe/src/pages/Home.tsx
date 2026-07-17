@@ -1,8 +1,11 @@
 import { useRef, useState, useMemo, useEffect } from 'react';
 import { motion, useScroll, useTransform, useSpring, AnimatePresence } from 'framer-motion';
-import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, UserCircle, History } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
 import { getMenuWithPrices, MenuItem, PRICES_KEY } from '@/lib/menuData';
+import { useAuth } from '@/contexts/AuthContext';
+import AuthModal    from '@/components/AuthModal';
+import OrderHistory from '@/components/OrderHistory';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface CartItem  { name: string; price: number; qty: number }
@@ -34,6 +37,11 @@ export default function Home() {
   const [form, setForm]               = useState({ name: '', phone: '', address: '' });
   const [formErrors, setFormErrors]   = useState<Record<string, string>>({});
   const [justAdded, setJustAdded]     = useState<string | null>(null);
+
+  // Auth + UI overlays
+  const { user, saveOrder }         = useAuth();
+  const [authOpen,    setAuthOpen]  = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   // Live menu prices — synced with Admin panel via localStorage
   const [menuData, setMenuData] = useState(getMenuWithPrices);
@@ -125,6 +133,12 @@ ${itemsList}
       'noopener,noreferrer'
     );
 
+    // Save order to account history (fire-and-forget — don't block UX)
+    if (user) {
+      saveOrder({ items: cart, total: cartTotal, address: form.address, phone: form.phone })
+        .catch(() => {});
+    }
+
     setCheckoutStep('success');
     clearCart();
     setForm({ name: '', phone: '', address: '' });
@@ -157,6 +171,36 @@ ${itemsList}
             <button onClick={() => scrollToSection('home')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">الرئيسية</button>
             <button onClick={() => scrollToSection('menu')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">المنيو</button>
             <button onClick={() => scrollToSection('contact')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">فروعنا والتواصل</button>
+
+            {/* Auth button */}
+            {user ? (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setHistoryOpen(true)}
+                  className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full border border-[#bae6fd] text-[#0369a1] text-sm font-bold hover:bg-[#e0f2fe] transition-all active:scale-95"
+                >
+                  <History className="w-4 h-4" />
+                  <span className="hidden md:inline">طلباتي</span>
+                </button>
+                <button
+                  onClick={() => setHistoryOpen(true)}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#f0f9ff] border border-[#bae6fd] text-[#0369a1] font-bold hover:bg-[#e0f2fe] transition-all active:scale-95 sm:hidden"
+                >
+                  <UserCircle className="w-4 h-4" />
+                </button>
+                <span className="hidden lg:block text-sm font-semibold text-[#0ea5e9] max-w-[100px] truncate">
+                  {user.name}
+                </span>
+              </div>
+            ) : (
+              <button
+                onClick={() => setAuthOpen(true)}
+                className="flex items-center gap-2 px-4 py-2 rounded-full border-2 border-[#38bdf8] text-[#0369a1] font-bold text-sm hover:bg-[#e0f2fe] hover:border-[#0369a1] transition-all active:scale-95"
+              >
+                <LogIn className="w-4 h-4" />
+                <span className="hidden sm:inline">دخول</span>
+              </button>
+            )}
 
             {/* Header cart button */}
             <button
@@ -779,6 +823,20 @@ ${itemsList}
             </motion.div>
           </>
         )}
+      </AnimatePresence>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          AUTH MODAL
+      ═══════════════════════════════════════════════════════════════════════ */}
+      <AnimatePresence>
+        {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
+      </AnimatePresence>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          ORDER HISTORY DRAWER
+      ═══════════════════════════════════════════════════════════════════════ */}
+      <AnimatePresence>
+        {historyOpen && <OrderHistory onClose={() => setHistoryOpen(false)} />}
       </AnimatePresence>
 
     </div>
