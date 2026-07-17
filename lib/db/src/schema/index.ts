@@ -12,15 +12,27 @@ export const kambUsers = pgTable("kamb_users", {
 // ─── Orders ──────────────────────────────────────────────────────────────────
 export const kambOrders = pgTable("kamb_orders", {
   id:           serial("id").primaryKey(),
-  userId:       integer("user_id").references(() => kambUsers.id), // nullable — guests allowed
+  userId:       integer("user_id").references(() => kambUsers.id),
   customerName: text("customer_name").notNull().default(""),
-  items:        jsonb("items").notNull(),   // { name, price, qty }[]
-  total:        integer("total").notNull(), // in EGP
+  items:        jsonb("items").notNull(),
+  total:        integer("total").notNull(),
   address:      text("address").notNull(),
   phone:        text("phone").notNull(),
-  status:       text("status").notNull().default("pending"), // pending | accepted | rejected
+  status:       text("status").notNull().default("pending"),
   createdAt:    timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type KambUser  = typeof kambUsers.$inferSelect;
-export type KambOrder = typeof kambOrders.$inferSelect;
+// ─── Settings (single-row, id = 1) ───────────────────────────────────────────
+export const kambSettings = pgTable("kamb_settings", {
+  id:           serial("id").primaryKey(),
+  phone:        text("phone").notNull().default(""),
+  address:      text("address").notNull().default("مصر الجديدة، النزهة"),
+  locationUrl:  text("location_url").notNull().default(""),
+  instagramUrl: text("instagram_url").notNull().default(""),
+  facebookUrl:  text("facebook_url").notNull().default(""),
+  updatedAt:    timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type KambUser     = typeof kambUsers.$inferSelect;
+export type KambOrder    = typeof kambOrders.$inferSelect;
+export type KambSettings = typeof kambSettings.$inferSelect;

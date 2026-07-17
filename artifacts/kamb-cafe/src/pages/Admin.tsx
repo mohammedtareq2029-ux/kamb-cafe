@@ -5,7 +5,7 @@ import {
   ShieldCheck, Coffee, AlertTriangle, Eye, EyeOff,
   Bell, BellOff, Package, Check, X, Phone, MapPin,
   User, Clock, ShoppingBag, ChevronDown, ChevronUp,
-  Loader2,
+  Loader2, Instagram, Facebook, Link, Settings,
 } from 'lucide-react';
 import {
   DEFAULT_MENU,
@@ -395,6 +395,37 @@ export default function Admin() {
     setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3500);
   }, []);
 
+  // Shop settings
+  type SettingsForm = {
+    phone: string; address: string;
+    locationUrl: string; instagramUrl: string; facebookUrl: string;
+  };
+  const [settingsForm, setSettingsForm]       = useState<SettingsForm>({ phone: '', address: '', locationUrl: '', instagramUrl: '', facebookUrl: '' });
+  const [settingsSaved, setSettingsSaved]     = useState<SettingsForm | null>(null);
+  const [settingsDirty, setSettingsDirty]     = useState(false);
+  const [settingsSaving, setSettingsSaving]   = useState(false);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+
+  function onSettingsChange(field: keyof SettingsForm, value: string) {
+    setSettingsForm(f => ({ ...f, [field]: value }));
+    setSettingsDirty(true);
+  }
+
+  async function saveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSettingsSaving(true);
+    try {
+      const data = await adminFetch('/settings', { method: 'PUT', body: JSON.stringify(settingsForm) });
+      setSettingsSaved(data.settings);
+      setSettingsDirty(false);
+      addToast('تم حفظ إعدادات الكافيه ✅', 'success');
+    } catch {
+      addToast('حدث خطأ أثناء الحفظ', 'error');
+    } finally {
+      setSettingsSaving(false);
+    }
+  }
+
   // RTL
   useEffect(() => {
     document.documentElement.dir  = 'rtl';
@@ -417,6 +448,24 @@ export default function Admin() {
       })
       .catch(() => addToast('تعذّر تحميل الطلبات', 'error'))
       .finally(() => setOrdersLoading(false));
+
+    // Load shop settings
+    setSettingsLoading(true);
+    adminFetch('/settings')
+      .then(data => {
+        if (data.settings) {
+          setSettingsForm({
+            phone:        data.settings.phone        ?? '',
+            address:      data.settings.address      ?? '',
+            locationUrl:  data.settings.locationUrl  ?? '',
+            instagramUrl: data.settings.instagramUrl ?? '',
+            facebookUrl:  data.settings.facebookUrl  ?? '',
+          });
+          setSettingsSaved(data.settings);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setSettingsLoading(false));
 
     // Poll every 4 s for new orders
     const interval = setInterval(async () => {
@@ -729,6 +778,174 @@ export default function Admin() {
                 </div>
               )}
             </div>
+          )}
+        </section>
+
+        <div className="border-t-2 border-[#1e3a5f]" />
+
+        {/* ══ SHOP SETTINGS SECTION ══ */}
+        <section>
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-3">
+                <span className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-[#34d399] to-[#10b981] shadow-[0_4px_16px_rgba(52,211,153,0.3)]">
+                  <Settings className="w-5 h-5 text-white" />
+                </span>
+                إعدادات الكافيه
+              </h1>
+              <p className="text-[#64748b] text-sm font-medium mt-1">
+                التعديلات تنعكس فوراً على الموقع بمجرد الحفظ.
+              </p>
+            </div>
+          </div>
+
+          {settingsLoading ? (
+            <div className="flex items-center justify-center py-12 gap-3 text-[#475569]">
+              <Loader2 className="w-5 h-5 animate-spin text-[#34d399]" />
+              <span className="font-semibold text-sm">جاري تحميل الإعدادات…</span>
+            </div>
+          ) : (
+            <form onSubmit={saveSettings} className="bg-[#0f2040] border border-[#1e3a5f] rounded-3xl overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.3)]">
+              {/* Section: Contact */}
+              <div className="px-6 py-5 border-b border-[#1e3a5f] bg-gradient-to-l from-[#0a1628] to-[#0f2040]">
+                <div className="flex items-center gap-2">
+                  <Phone className="w-4 h-4 text-[#34d399]" />
+                  <span className="text-sm font-black text-[#94a3b8] uppercase tracking-wider">معلومات التواصل</span>
+                </div>
+              </div>
+
+              <div className="p-5 sm:p-6 space-y-4">
+                {/* Phone */}
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-2 text-sm font-bold text-[#94a3b8]">
+                    <Phone className="w-3.5 h-3.5 text-[#38bdf8]" />
+                    رقم الهاتف
+                  </label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    placeholder="01xxxxxxxxx"
+                    value={settingsForm.phone}
+                    onChange={e => onSettingsChange('phone', e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.1)] transition-all text-left"
+                  />
+                </div>
+
+                {/* Address text */}
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-2 text-sm font-bold text-[#94a3b8]">
+                    <MapPin className="w-3.5 h-3.5 text-[#38bdf8]" />
+                    نص العنوان
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="مصر الجديدة، النزهة"
+                    value={settingsForm.address}
+                    onChange={e => onSettingsChange('address', e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.1)] transition-all"
+                  />
+                </div>
+
+                {/* Location URL */}
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-2 text-sm font-bold text-[#94a3b8]">
+                    <Link className="w-3.5 h-3.5 text-[#38bdf8]" />
+                    رابط الموقع على الخريطة
+                    <span className="text-[#334155] font-normal text-xs">(Google Maps)</span>
+                  </label>
+                  <input
+                    type="url"
+                    dir="ltr"
+                    placeholder="https://maps.app.goo.gl/..."
+                    value={settingsForm.locationUrl}
+                    onChange={e => onSettingsChange('locationUrl', e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.1)] transition-all text-left"
+                  />
+                  <p className="text-[#334155] text-xs font-medium">اختياري — إذا أضفته سيصبح العنوان رابطاً قابلاً للضغط يفتح الخريطة.</p>
+                </div>
+              </div>
+
+              {/* Section: Social */}
+              <div className="px-6 py-5 border-t border-b border-[#1e3a5f] bg-gradient-to-l from-[#0a1628] to-[#0f2040]">
+                <div className="flex items-center gap-2">
+                  <Instagram className="w-4 h-4 text-[#34d399]" />
+                  <span className="text-sm font-black text-[#94a3b8] uppercase tracking-wider">السوشيال ميديا</span>
+                </div>
+              </div>
+
+              <div className="p-5 sm:p-6 space-y-4">
+                {/* Instagram */}
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-2 text-sm font-bold text-[#94a3b8]">
+                    <Instagram className="w-3.5 h-3.5 text-[#f472b6]" />
+                    رابط الانستجرام
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="url"
+                      dir="ltr"
+                      placeholder="https://instagram.com/kambcafe"
+                      value={settingsForm.instagramUrl}
+                      onChange={e => onSettingsChange('instagramUrl', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#f472b6] focus:shadow-[0_0_0_4px_rgba(244,114,182,0.1)] transition-all text-left"
+                    />
+                    {settingsForm.instagramUrl && (
+                      <a href={settingsForm.instagramUrl} target="_blank" rel="noopener noreferrer" className="absolute top-1/2 -translate-y-1/2 left-3 text-[#f472b6] hover:text-pink-300 transition-colors">
+                        <Link className="w-4 h-4" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Facebook */}
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-2 text-sm font-bold text-[#94a3b8]">
+                    <Facebook className="w-3.5 h-3.5 text-[#60a5fa]" />
+                    رابط الفيسبوك
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="url"
+                      dir="ltr"
+                      placeholder="https://facebook.com/kambcafe"
+                      value={settingsForm.facebookUrl}
+                      onChange={e => onSettingsChange('facebookUrl', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#60a5fa] focus:shadow-[0_0_0_4px_rgba(96,165,250,0.1)] transition-all text-left"
+                    />
+                    {settingsForm.facebookUrl && (
+                      <a href={settingsForm.facebookUrl} target="_blank" rel="noopener noreferrer" className="absolute top-1/2 -translate-y-1/2 left-3 text-[#60a5fa] hover:text-blue-300 transition-colors">
+                        <Link className="w-4 h-4" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Save footer */}
+              <div className="px-5 sm:px-6 pb-6">
+                <AnimatePresence>
+                  {settingsDirty && (
+                    <motion.p initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-2 text-amber-400 text-sm font-semibold mb-4">
+                      <AlertTriangle className="w-4 h-4 flex-shrink-0" />يوجد تغييرات غير محفوظة
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+                <button
+                  type="submit"
+                  disabled={settingsSaving || !settingsDirty}
+                  className={`w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-black text-base transition-all duration-200 ${
+                    settingsDirty && !settingsSaving
+                      ? 'bg-gradient-to-r from-[#34d399] to-[#10b981] text-white shadow-[0_6px_24px_rgba(52,211,153,0.4)] hover:shadow-[0_8px_32px_rgba(52,211,153,0.5)] hover:-translate-y-0.5 active:scale-95'
+                      : 'bg-[#1e3a5f] text-[#334155] cursor-not-allowed'
+                  }`}
+                >
+                  {settingsSaving
+                    ? <><Loader2 className="w-5 h-5 animate-spin" />جاري الحفظ…</>
+                    : <><Save className="w-5 h-5" />حفظ إعدادات الكافيه</>
+                  }
+                </button>
+              </div>
+            </form>
           )}
         </section>
 

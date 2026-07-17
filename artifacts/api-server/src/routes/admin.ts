@@ -1,7 +1,8 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { db } from "@workspace/db";
-import { kambOrders } from "@workspace/db/schema";
+import { kambOrders, kambSettings } from "@workspace/db/schema";
 import { desc, gt, eq } from "drizzle-orm";
+import { getOrCreateSettings } from "./settings";
 
 const router = Router();
 
@@ -83,6 +84,51 @@ router.patch("/orders/:id", async (req, res) => {
   } catch (err) {
     req.log?.error(err, "admin update order error");
     res.status(500).json({ error: "خطأ في تحديث الطلب" });
+  }
+});
+
+// ── GET /api/admin/settings ───────────────────────────────────────────────────
+router.get("/settings", async (req, res) => {
+  try {
+    const settings = await getOrCreateSettings();
+    res.json({ settings });
+  } catch (err) {
+    req.log?.error(err, "admin get settings error");
+    res.status(500).json({ error: "خطأ في جلب الإعدادات" });
+  }
+});
+
+// ── PUT /api/admin/settings ───────────────────────────────────────────────────
+router.put("/settings", async (req, res) => {
+  try {
+    const { phone, address, locationUrl, instagramUrl, facebookUrl } = req.body as {
+      phone?:        string;
+      address?:      string;
+      locationUrl?:  string;
+      instagramUrl?: string;
+      facebookUrl?:  string;
+    };
+
+    // Ensure the row exists first
+    const existing = await getOrCreateSettings();
+
+    const [updated] = await db
+      .update(kambSettings)
+      .set({
+        phone:        phone        ?? existing.phone,
+        address:      address      ?? existing.address,
+        locationUrl:  locationUrl  ?? existing.locationUrl,
+        instagramUrl: instagramUrl ?? existing.instagramUrl,
+        facebookUrl:  facebookUrl  ?? existing.facebookUrl,
+        updatedAt:    new Date(),
+      })
+      .where(eq(kambSettings.id, existing.id))
+      .returning();
+
+    res.json({ settings: updated });
+  } catch (err) {
+    req.log?.error(err, "admin update settings error");
+    res.status(500).json({ error: "خطأ في حفظ الإعدادات" });
   }
 });
 

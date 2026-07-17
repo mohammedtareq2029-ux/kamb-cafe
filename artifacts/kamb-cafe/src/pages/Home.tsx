@@ -53,6 +53,21 @@ export default function Home() {
     return () => window.removeEventListener('storage', handler);
   }, []);
 
+  // Live cafe settings — fetched from DB
+  const [settings, setSettings] = useState({
+    phone:        '',
+    address:      'مصر الجديدة، النزهة',
+    locationUrl:  '',
+    instagramUrl: '',
+    facebookUrl:  '',
+  });
+  useEffect(() => {
+    fetch('/api/settings')
+      .then(r => r.json())
+      .then(d => { if (d.settings) setSettings(d.settings); })
+      .catch(() => {});
+  }, []);
+
   // Scroll-driven header
   const { scrollY } = useScroll();
   const rawParallax  = useTransform(scrollY, [0, 800], [0, 250]);
@@ -516,7 +531,13 @@ export default function Home() {
                   <MapPin className="w-7 h-7 text-[#0369a1]" />
                 </div>
                 <h3 className="text-lg font-black text-[#0c2d4a]">العنوان</h3>
-                <p className="text-[#0369a1] font-semibold leading-relaxed">مصر الجديدة، النزهة</p>
+                {settings.locationUrl ? (
+                  <a href={settings.locationUrl} target="_blank" rel="noopener noreferrer" className="text-[#0369a1] font-semibold leading-relaxed hover:text-[#0ea5e9] underline underline-offset-2 transition-colors">
+                    {settings.address || 'مصر الجديدة، النزهة'}
+                  </a>
+                ) : (
+                  <p className="text-[#0369a1] font-semibold leading-relaxed">{settings.address || 'مصر الجديدة، النزهة'}</p>
+                )}
               </div>
 
               <div className="flex flex-col items-center text-center space-y-3">
@@ -532,17 +553,33 @@ export default function Home() {
                   <Phone className="w-7 h-7 text-[#0369a1]" />
                 </div>
                 <h3 className="text-lg font-black text-[#0c2d4a]">رقم الهاتف</h3>
-                <p className="text-[#0369a1] font-semibold" dir="ltr">01xxxxxxxxx</p>
+                {settings.phone ? (
+                  <a href={`tel:${settings.phone}`} className="text-[#0369a1] font-semibold hover:text-[#0ea5e9] transition-colors" dir="ltr">{settings.phone}</a>
+                ) : (
+                  <p className="text-[#64748b] font-semibold text-sm italic" dir="ltr">لم يُضف بعد</p>
+                )}
               </div>
             </div>
 
-            <div className="mt-10 pt-8 border-t-2 border-[#bae6fd] flex items-center justify-center gap-6">
-              <a href="#" className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95">
-                <Instagram className="w-5 h-5" />الانستجرام
-              </a>
-              <a href="#" className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#4267B2] to-[#385898] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95">
-                <Facebook className="w-5 h-5" />الفيسبوك
-              </a>
+            <div className="mt-10 pt-8 border-t-2 border-[#bae6fd] flex flex-wrap items-center justify-center gap-4">
+              {settings.instagramUrl ? (
+                <a href={settings.instagramUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95">
+                  <Instagram className="w-5 h-5" />الانستجرام
+                </a>
+              ) : (
+                <span className="flex items-center gap-2 px-6 py-3 rounded-full bg-[#e0f2fe] text-[#94a3b8] font-bold cursor-default">
+                  <Instagram className="w-5 h-5" />الانستجرام
+                </span>
+              )}
+              {settings.facebookUrl ? (
+                <a href={settings.facebookUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#4267B2] to-[#385898] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95">
+                  <Facebook className="w-5 h-5" />الفيسبوك
+                </a>
+              ) : (
+                <span className="flex items-center gap-2 px-6 py-3 rounded-full bg-[#e0f2fe] text-[#94a3b8] font-bold cursor-default">
+                  <Facebook className="w-5 h-5" />الفيسبوك
+                </span>
+              )}
             </div>
           </motion.div>
         </div>
