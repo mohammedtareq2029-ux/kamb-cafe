@@ -237,22 +237,68 @@ export default function Home() {
                     {category}
                   </h3>
 
-                  <div className="space-y-4">
+                  <div className="space-y-3">
                     {items.map((item, idx) => (
                       <motion.div
                         key={idx}
                         initial={{ opacity: 0, x: -16 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ duration: 0.35, delay: idx * 0.05 }}
-                        className="flex items-center justify-between py-3 border-b border-[#e0f2fe] last:border-0 group hover:bg-[#e0f2fe]/60 rounded-lg px-3 -mx-3 transition-colors"
+                        className="flex items-center gap-4 py-3 border-b border-[#e0f2fe] last:border-0 group hover:bg-[#e0f2fe]/50 rounded-2xl px-3 -mx-3 transition-all duration-200"
                       >
-                        <span className="text-[#0c2d4a] font-semibold text-lg group-hover:text-[#0369a1] transition-colors">
-                          {item.name}
-                        </span>
-                        <span className="text-[#0369a1] font-black text-xl">
-                          {item.price}
-                          <span className="text-sm font-bold mr-1">ج.م</span>
-                        </span>
+                        {/*
+                          ── IMAGE PLACEHOLDER ─────────────────────────────────────
+                          To swap in a real photo, replace this <div> with an <img>:
+
+                            <img
+                              src="/photos/espresso.jpg"
+                              alt={item.name}
+                              className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0
+                                         rounded-2xl object-cover
+                                         border border-[#bae6fd]
+                                         shadow-[0_4px_14px_rgba(56,189,248,0.18)]"
+                            />
+                          ──────────────────────────────────────────────────────────
+                        */}
+                        <div
+                          data-slot="menu-item-image"
+                          className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 rounded-2xl
+                                     border border-[#bae6fd]
+                                     shadow-[0_4px_14px_rgba(56,189,248,0.18)]
+                                     bg-gradient-to-br from-[#e0f2fe] via-[#cffafe] to-[#d1fae5]
+                                     flex flex-col items-center justify-center gap-1
+                                     group-hover:shadow-[0_6px_20px_rgba(56,189,248,0.3)]
+                                     group-hover:scale-[1.04]
+                                     transition-all duration-200 overflow-hidden"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="w-6 h-6 sm:w-7 sm:h-7 text-[#38bdf8]/70"
+                          >
+                            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                            <circle cx="12" cy="13" r="3" />
+                          </svg>
+                          <span className="text-[9px] sm:text-[10px] font-bold text-[#0ea5e9]/60 leading-none tracking-wide">
+                            صورة
+                          </span>
+                        </div>
+
+                        {/* Item name + price */}
+                        <div className="flex flex-1 items-center justify-between min-w-0 gap-2">
+                          <span className="text-[#0c2d4a] font-semibold text-base sm:text-lg leading-snug group-hover:text-[#0369a1] transition-colors truncate">
+                            {item.name}
+                          </span>
+                          <span className="text-[#0369a1] font-black text-lg sm:text-xl whitespace-nowrap flex-shrink-0">
+                            {item.price}
+                            <span className="text-xs sm:text-sm font-bold mr-0.5">ج.م</span>
+                          </span>
+                        </div>
                       </motion.div>
                     ))}
                   </div>
