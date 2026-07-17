@@ -1,3 +1,29 @@
-<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="180" height="180" rx="36" fill="#FF3C00"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#bae6fd"/>
+    </linearGradient>
+    <linearGradient id="tg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0369a1"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <linearGradient id="cg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+  </defs>
+  <rect width="180" height="180" rx="36" fill="url(#bg)"/>
+  <!-- Cup body -->
+  <path d="M55 60 L62 115 Q90 126 118 115 L125 60 Z" fill="url(#cg)"/>
+  <!-- Handle -->
+  <path d="M125 74 Q148 74 148 90 Q148 106 125 106" fill="none" stroke="#0369a1" stroke-width="8" stroke-linecap="round"/>
+  <!-- Steam -->
+  <path d="M73 50 Q78 38 73 28" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+  <path d="M90 50 Q95 36 90 26" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+  <path d="M107 50 Q112 38 107 28" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+  <!-- Saucer -->
+  <ellipse cx="90" cy="119" rx="42" ry="8" fill="#0284c7" opacity="0.25"/>
+  <!-- KAMB text -->
+  <text x="90" y="155" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="28" letter-spacing="4" fill="url(#tg)">KAMB</text>
 </svg>
