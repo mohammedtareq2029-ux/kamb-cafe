@@ -6,6 +6,7 @@ import {
   Bell, BellOff, Package, Check, X, Phone, MapPin,
   User, Clock, ShoppingBag, ChevronDown, ChevronUp,
   Loader2, Instagram, Facebook, Link, Settings,
+  Plus, Pencil, Trash2,
 } from 'lucide-react';
 import {
   DEFAULT_MENU,
@@ -36,6 +37,38 @@ interface AdminOrder {
   status:       'pending' | 'accepted' | 'rejected';
   createdAt:    string;
 }
+
+interface AdminProduct {
+  id:            number;
+  nameAr:        string;
+  nameEn:        string;
+  descriptionAr: string;
+  descriptionEn: string;
+  price:         number;
+  category:      string;
+  imageUrl:      string;
+  inStock:       boolean;
+  sortOrder:     number;
+  createdAt:     string;
+}
+
+type ProductForm = {
+  nameAr: string; nameEn: string;
+  descriptionAr: string; descriptionEn: string;
+  price: string; category: string; imageUrl: string;
+};
+
+const PRODUCT_CATEGORIES = [
+  { ar: 'مشروبات ساخنة',        en: 'Hot Drinks' },
+  { ar: 'مشروبات باردة وماتشا', en: 'Cold & Matcha' },
+  { ar: 'سندوتشات وخفايف',      en: 'Sandwiches & Snacks' },
+  { ar: 'الحلويات',              en: 'Desserts' },
+];
+
+const EMPTY_PF: ProductForm = {
+  nameAr: '', nameEn: '', descriptionAr: '', descriptionEn: '',
+  price: '', category: 'مشروبات ساخنة', imageUrl: '',
+};
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function buildDraftPrices(): Record<string, number> {
@@ -405,6 +438,16 @@ export default function Admin() {
   const [settingsDirty, setSettingsDirty]     = useState(false);
   const [settingsSaving, setSettingsSaving]   = useState(false);
   const [settingsLoading, setSettingsLoading] = useState(false);
+
+  // ── Product Management state ───────────────────────────────────────────────
+  const [products, setProducts]             = useState<AdminProduct[]>([]);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [showAddForm, setShowAddForm]       = useState(false);
+  const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [togglingStockId, setTogglingStockId] = useState<number | null>(null);
+  const [savingProduct, setSavingProduct]   = useState(false);
+  const [productForm, setProductForm]       = useState<ProductForm>(EMPTY_PF);
 
   function onSettingsChange(field: keyof SettingsForm, value: string) {
     setSettingsForm(f => ({ ...f, [field]: value }));

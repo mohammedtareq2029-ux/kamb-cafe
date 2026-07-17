@@ -1,28 +1,50 @@
 import { useRef, useState, useMemo, useEffect } from 'react';
 import { motion, useScroll, useTransform, useSpring, AnimatePresence } from 'framer-motion';
-import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, UserCircle, History, ShieldCheck } from 'lucide-react';
+import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, UserCircle, History, ShieldCheck, AlertCircle } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
-import { getMenuWithPrices, MenuItem, PRICES_KEY } from '@/lib/menuData';
 import { useAuth } from '@/contexts/AuthContext';
 import AuthModal    from '@/components/AuthModal';
 import OrderHistory from '@/components/OrderHistory';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-interface CartItem  { name: string; price: number; qty: number }
+interface CartItem { name: string; nameEn: string; price: number; qty: number }
 type CheckoutStep = 'cart' | 'form' | 'success';
 
+export interface DbProduct {
+  id: number;
+  nameAr: string;
+  nameEn: string;
+  descriptionAr: string;
+  descriptionEn: string;
+  price: number;
+  category: string;
+  imageUrl: string;
+  inStock: boolean;
+  sortOrder: number;
+}
+
 const FILTER_BUTTONS = [
-  { label: 'الكل',                  key: 'الكل' },
-  { label: 'مشروبات ساخنة',         key: 'مشروبات ساخنة' },
-  { label: 'مشروبات باردة وماتشا',  key: 'مشروبات باردة وماتشا' },
-  { label: 'حلويات وخفايف',         key: 'حلويات وخفايف' },
+  { labelAr: 'الكل',                  labelEn: 'All',               key: 'الكل' },
+  { labelAr: 'مشروبات ساخنة',         labelEn: 'Hot Drinks',        key: 'مشروبات ساخنة' },
+  { labelAr: 'مشروبات باردة وماتشا',  labelEn: 'Cold & Matcha',     key: 'مشروبات باردة وماتشا' },
+  { labelAr: 'حلويات وخفايف',         labelEn: 'Sweets & Snacks',   key: 'حلويات وخفايف' },
 ];
 
-function getFilteredCategories(active: string, menu: Record<string, MenuItem[]>): [string, MenuItem[]][] {
-  if (active === 'الكل') return Object.entries(menu);
-  if (active === 'حلويات وخفايف')
-    return Object.entries(menu).filter(([c]) => c === 'الحلويات' || c === 'سندوتشات وخفايف');
-  return Object.entries(menu).filter(([c]) => c === active);
+function groupByCategory(products: DbProduct[], active: string): [string, DbProduct[]][] {
+  let filtered = products;
+  if (active !== 'الكل') {
+    if (active === 'حلويات وخفايف') {
+      filtered = products.filter(p => p.category === 'الحلويات' || p.category === 'سندوتشات وخفايف');
+    } else {
+      filtered = products.filter(p => p.category === active);
+    }
+  }
+  const map = new Map<string, DbProduct[]>();
+  for (const p of filtered) {
+    if (!map.has(p.category)) map.set(p.category, []);
+    map.get(p.category)!.push(p);
+  }
+  return [...map.entries()];
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -43,14 +65,22 @@ export default function Home() {
   const [authOpen,    setAuthOpen]  = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  // Live menu prices — synced with Admin panel via localStorage
-  const [menuData, setMenuData] = useState(getMenuWithPrices);
+  // Live menu products — fetched from DB, auto-refreshes via polling
+  const [dbProducts, setDbProducts] = useState<DbProduct[]>([]);
+  const [menuLoading, setMenuLoading] = useState(true);
+
+  const fetchMenu = () =>
+    fetch('/api/menu')
+      .then(r => r.json())
+      .then(d => { if (d.products) setDbProducts(d.products); })
+      .catch(() => {})
+      .finally(() => setMenuLoading(false));
+
   useEffect(() => {
-    const handler = (e: StorageEvent) => {
-      if (e.key === PRICES_KEY || e.key === null) setMenuData(getMenuWithPrices());
-    };
-    window.addEventListener('storage', handler);
-    return () => window.removeEventListener('storage', handler);
+    fetchMenu();
+    // Refresh every 60 s so stock changes appear quickly
+    const iv = setInterval(fetchMenu, 60_000);
+    return () => clearInterval(iv);
   }, []);
 
   // Live cafe settings — fetched from DB
@@ -82,14 +112,14 @@ export default function Home() {
   const cartCount = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
   const cartTotal = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
 
-  function addToCart(item: MenuItem) {
+  function addToCart(product: DbProduct) {
+    if (!product.inStock) return;
     setCart(prev => {
-      const exists = prev.find(c => c.name === item.name);
-      if (exists) return prev.map(c => c.name === item.name ? { ...c, qty: c.qty + 1 } : c);
-      return [...prev, { ...item, qty: 1 }];
+      const exists = prev.find(c => c.name === product.nameAr);
+      if (exists) return prev.map(c => c.name === product.nameAr ? { ...c, qty: c.qty + 1 } : c);
+      return [...prev, { name: product.nameAr, nameEn: product.nameEn, price: product.price, qty: 1 }];
     });
-    // Brief "added" flash on button
-    setJustAdded(item.name);
+    setJustAdded(product.nameAr);
     setTimeout(() => setJustAdded(null), 900);
   }
 
@@ -165,7 +195,7 @@ export default function Home() {
     setTimeout(() => setCheckoutStep('cart'), 350);
   }
 
-  const filtered = getFilteredCategories(activeFilter, menuData);
+  const filtered = groupByCategory(dbProducts, activeFilter);
 
   return (
     <div className="min-h-screen bg-[#f0f9ff] text-[#0c2d4a]">
@@ -403,101 +433,129 @@ export default function Home() {
           </motion.div>
 
           {/* Menu cards */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeFilter}
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -18 }}
-              transition={{ duration: 0.3, ease: 'easeOut' }}
-              className="grid md:grid-cols-2 gap-12"
-            >
-              {filtered.map(([category, items], catIndex) => (
-                <motion.div
-                  key={category}
-                  initial={{ opacity: 0, y: 30 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: catIndex * 0.08 }}
-                  className="bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgba(12,45,74,0.07)] border border-[#bae6fd]"
-                >
-                  <h3 className="text-2xl font-black text-[#0369a1] mb-6 pb-4 border-b-2 border-[#38bdf8]">
-                    {category}
-                  </h3>
+          {menuLoading && dbProducts.length === 0 ? (
+            <div className="flex justify-center items-center py-20 gap-3 text-[#0ea5e9]">
+              <svg className="animate-spin w-7 h-7" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+              </svg>
+              <span className="font-bold text-lg">جاري تحميل المنيو…</span>
+            </div>
+          ) : dbProducts.length === 0 ? (
+            <div className="text-center py-20 text-[#94a3b8] font-semibold text-lg">لا توجد منتجات بعد</div>
+          ) : (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeFilter}
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -18 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
+                className="grid md:grid-cols-2 gap-12"
+              >
+                {filtered.map(([category, items], catIndex) => (
+                  <motion.div
+                    key={category}
+                    initial={{ opacity: 0, y: 30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, delay: catIndex * 0.08 }}
+                    className="bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgba(12,45,74,0.07)] border border-[#bae6fd]"
+                  >
+                    <h3 className="text-2xl font-black text-[#0369a1] mb-6 pb-4 border-b-2 border-[#38bdf8]">
+                      {category}
+                    </h3>
 
-                  <div className="space-y-3">
-                    {items.map((item, idx) => {
-                      const inCart = cart.find(c => c.name === item.name);
-                      const isFlashing = justAdded === item.name;
-                      return (
-                        <motion.div
-                          key={idx}
-                          initial={{ opacity: 0, x: -16 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ duration: 0.35, delay: idx * 0.05 }}
-                          className="flex items-center gap-3 py-3 border-b border-[#e0f2fe] last:border-0 group hover:bg-[#e0f2fe]/50 rounded-2xl px-3 -mx-3 transition-all duration-200"
-                        >
-                          {/*
-                            ── IMAGE PLACEHOLDER ─────────────────────────────────────
-                            To swap in a real photo, replace this <div> with an <img>:
-                              <img
-                                src="/photos/espresso.jpg"
-                                alt={item.name}
-                                className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0
-                                           rounded-2xl object-cover
-                                           border border-[#bae6fd]
-                                           shadow-[0_4px_14px_rgba(56,189,248,0.18)]"
-                              />
-                            ──────────────────────────────────────────────────────────
-                          */}
-                          <div
-                            data-slot="menu-item-image"
-                            className="w-14 h-14 sm:w-16 sm:h-16 flex-shrink-0 rounded-2xl border border-[#bae6fd] shadow-[0_4px_14px_rgba(56,189,248,0.18)] bg-gradient-to-br from-[#e0f2fe] via-[#cffafe] to-[#d1fae5] flex flex-col items-center justify-center gap-0.5 group-hover:shadow-[0_6px_20px_rgba(56,189,248,0.3)] group-hover:scale-[1.04] transition-all duration-200 overflow-hidden"
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 sm:w-6 sm:h-6 text-[#38bdf8]/70">
-                              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-                              <circle cx="12" cy="13" r="3" />
-                            </svg>
-                            <span className="text-[8px] sm:text-[9px] font-bold text-[#0ea5e9]/60 leading-none">صورة</span>
-                          </div>
-
-                          {/* Name */}
-                          <span className="flex-1 text-[#0c2d4a] font-semibold text-sm sm:text-base leading-snug group-hover:text-[#0369a1] transition-colors min-w-0 truncate">
-                            {item.name}
-                          </span>
-
-                          {/* Price */}
-                          <span className="text-[#0369a1] font-black text-base sm:text-lg whitespace-nowrap flex-shrink-0">
-                            {item.price}<span className="text-xs font-bold mr-0.5">ج.م</span>
-                          </span>
-
-                          {/* Add to cart button */}
-                          <motion.button
-                            whileTap={{ scale: 0.88 }}
-                            onClick={() => addToCart(item)}
-                            className={`flex-shrink-0 flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl font-black text-sm transition-all duration-300 shadow-sm ${
-                              isFlashing
-                                ? 'bg-[#34d399] text-white scale-110 shadow-[0_4px_12px_rgba(52,211,153,0.5)]'
-                                : inCart
-                                  ? 'bg-[#e0f2fe] text-[#0369a1] hover:bg-[#38bdf8] hover:text-white'
-                                  : 'bg-gradient-to-br from-[#38bdf8] to-[#0ea5e9] text-white hover:shadow-[0_4px_14px_rgba(56,189,248,0.4)] hover:-translate-y-0.5'
+                    <div className="space-y-3">
+                      {items.map((item) => {
+                        const inCart    = cart.find(c => c.name === item.nameAr);
+                        const isFlash   = justAdded === item.nameAr;
+                        const outStock  = !item.inStock;
+                        return (
+                          <motion.div
+                            key={item.id}
+                            initial={{ opacity: 0, x: -16 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ duration: 0.35 }}
+                            className={`flex items-center gap-3 py-3 border-b border-[#e0f2fe] last:border-0 rounded-2xl px-3 -mx-3 transition-all duration-200 ${
+                              outStock ? 'opacity-55' : 'group hover:bg-[#e0f2fe]/50'
                             }`}
-                            aria-label={`أضف ${item.name} إلى السلة`}
                           >
-                            {isFlashing
-                              ? <CheckCircle2 className="w-4 h-4" />
-                              : inCart
-                                ? <span className="text-xs font-black">{inCart.qty}+</span>
-                                : <Plus className="w-4 h-4" />
-                            }
-                          </motion.button>
-                        </motion.div>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              ))}
-            </motion.div>
-          </AnimatePresence>
+                            {/* Image */}
+                            {item.imageUrl ? (
+                              <img
+                                src={item.imageUrl}
+                                alt={item.nameAr}
+                                className={`w-14 h-14 sm:w-16 sm:h-16 flex-shrink-0 rounded-2xl object-cover border border-[#bae6fd] shadow-[0_4px_14px_rgba(56,189,248,0.18)] transition-all duration-200 ${outStock ? '' : 'group-hover:scale-[1.04]'}`}
+                              />
+                            ) : (
+                              <div className={`w-14 h-14 sm:w-16 sm:h-16 flex-shrink-0 rounded-2xl border border-[#bae6fd] shadow-[0_4px_14px_rgba(56,189,248,0.18)] bg-gradient-to-br from-[#e0f2fe] via-[#cffafe] to-[#d1fae5] flex flex-col items-center justify-center gap-0.5 transition-all duration-200 ${outStock ? '' : 'group-hover:scale-[1.04]'}`}>
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 sm:w-6 sm:h-6 text-[#38bdf8]/70">
+                                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                                  <circle cx="12" cy="13" r="3" />
+                                </svg>
+                                <span className="text-[8px] sm:text-[9px] font-bold text-[#0ea5e9]/60 leading-none">صورة</span>
+                              </div>
+                            )}
+
+                            {/* Name + English subtitle + description */}
+                            <div className="flex-1 min-w-0">
+                              <p className="text-[#0c2d4a] font-bold text-sm sm:text-base leading-snug group-hover:text-[#0369a1] transition-colors truncate">
+                                {item.nameAr}
+                              </p>
+                              {item.nameEn && (
+                                <p className="text-[#0ea5e9] text-xs font-semibold opacity-70 truncate">{item.nameEn}</p>
+                              )}
+                              {item.descriptionAr && (
+                                <p className="text-[#64748b] text-[10px] leading-snug mt-0.5 line-clamp-2">{item.descriptionAr}</p>
+                              )}
+                            </div>
+
+                            {/* Out of stock badge */}
+                            {outStock && (
+                              <span className="flex-shrink-0 text-[10px] font-black text-red-400 bg-red-50 border border-red-200 px-2 py-1 rounded-full whitespace-nowrap">
+                                نفد المخزون
+                              </span>
+                            )}
+
+                            {/* Price */}
+                            <span className="text-[#0369a1] font-black text-base sm:text-lg whitespace-nowrap flex-shrink-0">
+                              {item.price}<span className="text-xs font-bold mr-0.5">ج.م</span>
+                            </span>
+
+                            {/* Add to cart button */}
+                            <motion.button
+                              whileTap={outStock ? {} : { scale: 0.88 }}
+                              onClick={() => addToCart(item)}
+                              disabled={outStock}
+                              className={`flex-shrink-0 flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl font-black text-sm transition-all duration-300 shadow-sm ${
+                                outStock
+                                  ? 'bg-[#f1f5f9] text-[#cbd5e1] cursor-not-allowed'
+                                  : isFlash
+                                    ? 'bg-[#34d399] text-white scale-110 shadow-[0_4px_12px_rgba(52,211,153,0.5)]'
+                                    : inCart
+                                      ? 'bg-[#e0f2fe] text-[#0369a1] hover:bg-[#38bdf8] hover:text-white'
+                                      : 'bg-gradient-to-br from-[#38bdf8] to-[#0ea5e9] text-white hover:shadow-[0_4px_14px_rgba(56,189,248,0.4)] hover:-translate-y-0.5'
+                              }`}
+                              aria-label={outStock ? 'نفد المخزون' : `أضف ${item.nameAr} إلى السلة`}
+                            >
+                              {outStock
+                                ? <AlertCircle className="w-4 h-4" />
+                                : isFlash
+                                  ? <CheckCircle2 className="w-4 h-4" />
+                                  : inCart
+                                    ? <span className="text-xs font-black">{inCart.qty}+</span>
+                                    : <Plus className="w-4 h-4" />
+                              }
+                            </motion.button>
+                          </motion.div>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                ))}
+              </motion.div>
+            </AnimatePresence>
+          )}
         </div>
       </section>
 

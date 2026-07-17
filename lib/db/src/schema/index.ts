@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, jsonb, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, jsonb, timestamp, boolean } from "drizzle-orm/pg-core";
 
 // ─── Users ───────────────────────────────────────────────────────────────────
 export const kambUsers = pgTable("kamb_users", {
@@ -33,6 +33,22 @@ export const kambSettings = pgTable("kamb_settings", {
   updatedAt:    timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// ─── Products ─────────────────────────────────────────────────────────────────
+export const kambProducts = pgTable("kamb_products", {
+  id:            serial("id").primaryKey(),
+  nameAr:        text("name_ar").notNull(),
+  nameEn:        text("name_en").notNull().default(""),
+  descriptionAr: text("description_ar").notNull().default(""),
+  descriptionEn: text("description_en").notNull().default(""),
+  price:         integer("price").notNull(),
+  category:      text("category").notNull(),  // Arabic category key
+  imageUrl:      text("image_url").notNull().default(""),
+  inStock:       boolean("in_stock").notNull().default(true),
+  sortOrder:     integer("sort_order").notNull().default(0),
+  createdAt:     timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type KambUser     = typeof kambUsers.$inferSelect;
 export type KambOrder    = typeof kambOrders.$inferSelect;
 export type KambSettings = typeof kambSettings.$inferSelect;
+export type KambProduct  = typeof kambProducts.$inferSelect;
