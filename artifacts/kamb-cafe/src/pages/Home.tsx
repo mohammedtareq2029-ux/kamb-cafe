@@ -1,38 +1,12 @@
-import { useRef, useState, useMemo } from 'react';
+import { useRef, useState, useMemo, useEffect } from 'react';
 import { motion, useScroll, useTransform, useSpring, AnimatePresence } from 'framer-motion';
 import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2 } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
+import { getMenuWithPrices, MenuItem, PRICES_KEY } from '@/lib/menuData';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-interface MenuItem { name: string; price: number }
 interface CartItem  { name: string; price: number; qty: number }
 type CheckoutStep = 'cart' | 'form' | 'success';
-
-// ─── Menu data ────────────────────────────────────────────────────────────────
-const MENU_DATA: Record<string, MenuItem[]> = {
-  'مشروبات ساخنة': [
-    { name: 'إسبريسو',   price: 35 },
-    { name: 'لاتيه',     price: 50 },
-    { name: 'كابتشينو',  price: 50 },
-    { name: 'أمريكانو',  price: 40 },
-  ],
-  'مشروبات باردة وماتشا': [
-    { name: 'آيس لاتيه',        price: 55 },
-    { name: 'سبانش لاتيه بارد', price: 60 },
-    { name: 'آيس ماتشا لاتيه', price: 65 },
-    { name: 'موهيتو منعش',      price: 45 },
-  ],
-  'سندوتشات وخفايف': [
-    { name: 'سندوتش تيركي مدخن', price: 70 },
-    { name: 'كرواسون جبنة',      price: 40 },
-    { name: 'سندوتش كلوب',       price: 80 },
-  ],
-  'الحلويات': [
-    { name: 'مولتن كيك', price: 60 },
-    { name: 'تشيز كيك',  price: 65 },
-    { name: 'براونيز',   price: 45 },
-  ],
-};
 
 const FILTER_BUTTONS = [
   { label: 'الكل',                  key: 'الكل' },
@@ -41,11 +15,11 @@ const FILTER_BUTTONS = [
   { label: 'حلويات وخفايف',         key: 'حلويات وخفايف' },
 ];
 
-function getFilteredCategories(active: string): [string, MenuItem[]][] {
-  if (active === 'الكل') return Object.entries(MENU_DATA);
+function getFilteredCategories(active: string, menu: Record<string, MenuItem[]>): [string, MenuItem[]][] {
+  if (active === 'الكل') return Object.entries(menu);
   if (active === 'حلويات وخفايف')
-    return Object.entries(MENU_DATA).filter(([c]) => c === 'الحلويات' || c === 'سندوتشات وخفايف');
-  return Object.entries(MENU_DATA).filter(([c]) => c === active);
+    return Object.entries(menu).filter(([c]) => c === 'الحلويات' || c === 'سندوتشات وخفايف');
+  return Object.entries(menu).filter(([c]) => c === active);
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -60,6 +34,16 @@ export default function Home() {
   const [form, setForm]               = useState({ name: '', phone: '', address: '' });
   const [formErrors, setFormErrors]   = useState<Record<string, string>>({});
   const [justAdded, setJustAdded]     = useState<string | null>(null);
+
+  // Live menu prices — synced with Admin panel via localStorage
+  const [menuData, setMenuData] = useState(getMenuWithPrices);
+  useEffect(() => {
+    const handler = (e: StorageEvent) => {
+      if (e.key === PRICES_KEY || e.key === null) setMenuData(getMenuWithPrices());
+    };
+    window.addEventListener('storage', handler);
+    return () => window.removeEventListener('storage', handler);
+  }, []);
 
   // Scroll-driven header
   const { scrollY } = useScroll();
@@ -153,7 +137,7 @@ ${itemsList}
     setTimeout(() => setCheckoutStep('cart'), 350);
   }
 
-  const filtered = getFilteredCategories(activeFilter);
+  const filtered = getFilteredCategories(activeFilter, menuData);
 
   return (
     <div className="min-h-screen bg-[#f0f9ff] text-[#0c2d4a]">
