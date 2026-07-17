@@ -1,381 +1,273 @@
-import React, { useRef, useState } from 'react';
-import { useLocation } from 'wouter';
-import { motion, AnimatePresence, useScroll, useTransform, useSpring } from 'framer-motion';
-import { toast } from 'sonner';
-import { ShoppingCart, Plus, LogOut, ChevronDown } from 'lucide-react';
-import { useCart } from '@/context/CartContext';
-import { useAuth } from '@/context/AuthContext';
-import AuthModal from '@/components/AuthModal';
+import { useRef } from 'react';
+import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
+import { Phone, MapPin, Clock, Instagram, Facebook } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
 
-const CATEGORIES = ['الكل', 'مشروبات ساخنة', 'مشروبات باردة', 'حلويات', 'وجبات خفيفة'];
-
-const MENU_ITEMS = [
-  // Hot Drinks
-  { id: 1,  name: 'فلات وايت', description: 'توازن مثالي بين الإسبريسو القوي ورغوة الحليب المخملية الناعمة', price: 85,  emoji: '☕', category: 'مشروبات ساخنة' },
-  { id: 2,  name: 'أوريو هوت لاتيه', description: 'لاتيه دافئ بنكهة الأوريو مع رغوة الحليب والكريمة فوق', price: 95,  emoji: '🍪', category: 'مشروبات ساخنة' },
-  { id: 3,  name: 'V60 إثيوبي', description: 'قهوة مقطرة بعناية بنكهات فاكهية طبيعية وعطر زهري مميز', price: 110, emoji: '🫖', category: 'مشروبات ساخنة' },
-  { id: 4,  name: 'موكا بالكراميل', description: 'إسبريسو غني مع شوكولاتة دافئة وصوص كراميل ذهبي', price: 90,  emoji: '🍫', category: 'مشروبات ساخنة' },
-  // Cold Drinks
-  { id: 5,  name: 'سبانش لاتيه بارد', description: 'مزيج مثالي من الإسبريسو والحليب المكثف المحلى على ثلج', price: 95,  emoji: '🥛', category: 'مشروبات باردة' },
-  { id: 6,  name: 'آيس KAMB الأزرق', description: 'مشروب KAMB الخاص بنكهة الفانيلا الزرقاء المنعشة والقهوة', price: 105, emoji: '💙', category: 'مشروبات باردة' },
-  { id: 7,  name: 'سولتد كراميل ميكاتو', description: 'إسبريسو بارد مع حليب وصوص الكراميل المملح المفضل', price: 100, emoji: '🍮', category: 'مشروبات باردة' },
-  { id: 8,  name: 'بيوتيفول لاتيه', description: 'مزيج ورد الجوري والبرتقال مع الحليب والإسبريسو البارد', price: 110, emoji: '🌸', category: 'مشروبات باردة' },
-  { id: 9,  name: 'ماتشا لاتيه بارد', description: 'شاي الماتشا الياباني مع حليب اللوز على ثلج مجروش', price: 120, emoji: '🍵', category: 'مشروبات باردة' },
-  // Desserts
-  { id: 10, name: 'تشيز كيك نيويورك', description: 'قوام كريمي غني يقدم مع صوص التوت البري الأزرق الطازج', price: 95,  emoji: '🍰', category: 'حلويات' },
-  { id: 11, name: 'تيراميسو KAMB', description: 'الكلاسيكي الإيطالي بلمسة KAMB — يُقدم في كوب زجاجي أنيق', price: 105, emoji: '🍮', category: 'حلويات' },
-  { id: 12, name: 'براونيز بالبندق', description: 'براونيز شوكولاتة غنية مع مكسرات البندق المحمص والكريمة', price: 80,  emoji: '🍫', category: 'حلويات' },
-  { id: 13, name: 'كب كيك الفانيلا', description: 'كب كيك طازج يومي مع كريمة البتركريم والزهور السكرية', price: 65,  emoji: '🧁', category: 'حلويات' },
-  // Snacks
-  { id: 14, name: 'كرواسون باللوز', description: 'طازج ومقرمش يُخبز يومياً ومحشو بكريمة اللوز الفرنسية', price: 75,  emoji: '🥐', category: 'وجبات خفيفة' },
-  { id: 15, name: 'سندويش أفوكادو', description: 'خبز محمص مع الأفوكادو الطازج والبيض المسلوق والسمسم', price: 120, emoji: '🥑', category: 'وجبات خفيفة' },
-  { id: 16, name: 'باغيت جبن وزعتر', description: 'خبز باغيت فرنسي محمص مع جبن المزارعين والزعتر الجبلي', price: 85,  emoji: '🥖', category: 'وجبات خفيفة' },
-];
+const MENU_DATA = {
+  'مشروبات ساخنة': [
+    { name: 'إسبريسو', price: 35 },
+    { name: 'لاتيه', price: 50 },
+    { name: 'كابتشينو', price: 50 },
+    { name: 'أمريكانو', price: 40 },
+  ],
+  'مشروبات باردة وماتشا': [
+    { name: 'آيس لاتيه', price: 55 },
+    { name: 'سبانش لاتيه بارد', price: 60 },
+    { name: 'آيس ماتشا لاتيه', price: 65 },
+    { name: 'موهيتو منعش', price: 45 },
+  ],
+  'سندوتشات وخفايف': [
+    { name: 'سندوتش تيركي مدخن', price: 70 },
+    { name: 'كرواسون جبنة', price: 40 },
+    { name: 'سندوتش كلوب', price: 80 },
+  ],
+  'الحلويات': [
+    { name: 'مولتن كيك', price: 60 },
+    { name: 'تشيز كيك', price: 65 },
+    { name: 'براونيز', price: 45 },
+  ],
+};
 
 export default function Home() {
-  const { addItem, totalItems, totalPrice, items } = useCart();
-  const { user, isLoggedIn, logout } = useAuth();
-  const [, navigate] = useLocation();
-  const [authOpen, setAuthOpen] = useState(false);
-  const [activeCard, setActiveCard] = useState<number | null>(null);
-  const [addedMap, setAddedMap] = useState<Record<number, boolean>>({});
-  const [activeCategory, setActiveCategory] = useState('الكل');
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
-
   const { scrollY } = useScroll();
-  const rawParallax = useTransform(scrollY, [0, 600], [0, 180]);
-  const parallaxY = useSpring(rawParallax, { stiffness: 60, damping: 20 });
-  const headerBg = useTransform(scrollY, [0, 80], ['rgba(255,255,255,0)', 'rgba(255,255,255,0.96)']);
-  const headerShadow = useTransform(scrollY, [0, 80], ['0 0 0 rgba(0,150,199,0)', '0 4px 20px rgba(0,150,199,0.12)']);
+  
+  const rawParallax = useTransform(scrollY, [0, 800], [0, 250]);
+  const parallaxY = useSpring(rawParallax, { stiffness: 50, damping: 20 });
+  const headerBg = useTransform(scrollY, [0, 100], ['rgba(255,255,255,0)', 'rgba(255,255,255,0.97)']);
+  const headerShadow = useTransform(scrollY, [0, 100], ['0 0 0 rgba(0,0,0,0)', '0 4px 24px rgba(59,47,38,0.08)']);
 
-  const handleAdd = (item: typeof MENU_ITEMS[0]) => {
-    addItem({ id: item.id, name: item.name, price: item.price });
-    setAddedMap(prev => ({ ...prev, [item.id]: true }));
-    setTimeout(() => setAddedMap(prev => ({ ...prev, [item.id]: false })), 1800);
-    toast(`تمت الإضافة — ${item.name}`, {
-      style: { background: '#03045e', color: '#fff', border: 'none', direction: 'rtl' },
-    });
+  const scrollToSection = (id: string) => {
+    const element = document.getElementById(id);
+    element?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const cartCount = (id: number) => items.find(i => i.id === id)?.quantity ?? 0;
-
-  const filtered = activeCategory === 'الكل'
-    ? MENU_ITEMS
-    : MENU_ITEMS.filter(i => i.category === activeCategory);
-
   return (
-    <div className="min-h-screen bg-[#f8f9fa] flex flex-col text-[#2b2d42]">
-
-      {/* ─── Header ─── */}
+    <div className="min-h-screen bg-[#faf8f5] text-[#3b2f26]">
+      
+      {/* ─── HEADER ─── */}
       <motion.header
         style={{ backgroundColor: headerBg, boxShadow: headerShadow }}
-        className="fixed top-0 inset-x-0 z-50 backdrop-blur-md"
+        className="fixed top-0 inset-x-0 z-50 backdrop-blur-lg"
       >
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-          <span className="text-3xl font-black text-[#03045e] tracking-tighter">KAMB</span>
-          <nav className="flex items-center gap-6 text-base font-semibold text-[#0077b6]">
-            <a href="#hero" className="hover:text-[#0096c7] transition-colors">الرئيسية</a>
-            <a href="#menu" className="hover:text-[#0096c7] transition-colors">المنيو</a>
-
-            {isLoggedIn ? (
-              <div className="relative">
-                <button
-                  onClick={() => setUserMenuOpen(o => !o)}
-                  className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#0096c7]/10 border border-[#0096c7]/30 hover:bg-[#0096c7]/15 transition-colors"
-                >
-                  <span className="w-7 h-7 rounded-full bg-[#0096c7] text-white font-black text-sm flex items-center justify-center">
-                    {user!.name.charAt(0).toUpperCase()}
-                  </span>
-                  <span className="text-[#03045e] font-bold text-sm">{user!.name}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 text-[#0096c7] transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                <AnimatePresence>
-                  {userMenuOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -8, scale: 0.95 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -8, scale: 0.95 }}
-                      className="absolute left-0 top-full mt-2 w-52 bg-white rounded-2xl shadow-xl border border-[#e0f0ff] overflow-hidden z-50"
-                    >
-                      <div className="px-4 py-3 border-b border-[#e0f0ff] bg-[#f8fbff]">
-                        <p className="font-bold text-[#03045e] text-sm">{user!.name}</p>
-                        <p className="text-xs text-[#0096c7]">@{user!.username}</p>
-                      </div>
-                      <button
-                        onClick={() => { logout(); setUserMenuOpen(false); }}
-                        className="w-full flex items-center gap-2 px-4 py-3 text-sm font-semibold text-red-500 hover:bg-red-50 transition-colors"
-                      >
-                        <LogOut className="w-4 h-4" />
-                        تسجيل الخروج
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            ) : (
-              <button
-                onClick={() => setAuthOpen(true)}
-                className="px-5 py-2 rounded-full bg-[#0096c7] text-white font-bold text-sm hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(0,150,199,0.35)] transition-all active:scale-95"
-              >
-                تسجيل الدخول
-              </button>
-            )}
+          <div className="flex items-center gap-2">
+            <span className="text-2xl">☕</span>
+            <span className="text-2xl font-black text-[#6b4423] tracking-tight">Kamb Cafe</span>
+          </div>
+          
+          <nav className="flex items-center gap-8 text-base font-bold">
+            <button onClick={() => scrollToSection('home')} className="text-[#8b6f47] hover:text-[#6b4423] transition-colors">
+              الرئيسية
+            </button>
+            <button onClick={() => scrollToSection('menu')} className="text-[#8b6f47] hover:text-[#6b4423] transition-colors">
+              المنيو
+            </button>
+            <button onClick={() => scrollToSection('contact')} className="text-[#8b6f47] hover:text-[#6b4423] transition-colors">
+              فروعنا والتواصل
+            </button>
           </nav>
         </div>
       </motion.header>
 
-      {/* ─── Hero ─── */}
-      <section id="hero" ref={heroRef} className="relative overflow-hidden min-h-[100dvh] flex items-center justify-center">
-        <motion.div style={{ y: parallaxY }} className="absolute inset-0 scale-[1.25] origin-top">
-          <img src={beachHero} alt="شاطئ KAMB" className="w-full h-full object-cover" />
+      {/* ─── HERO SECTION ─── */}
+      <section id="home" ref={heroRef} className="relative overflow-hidden min-h-[100dvh] flex items-center justify-center">
+        <motion.div style={{ y: parallaxY }} className="absolute inset-0 scale-110 origin-center">
+          <img src={beachHero} alt="كامب كافيه" className="w-full h-full object-cover" />
         </motion.div>
-        <div className="absolute inset-0 bg-gradient-to-b from-[#03045e]/55 via-[#0096c7]/20 to-[#03045e]/70" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_60%,rgba(173,232,244,0.18)_0%,transparent_70%)] animate-pulse" />
-
-
-        <div className="relative z-10 text-center px-6 max-w-4xl mx-auto">
+        <div className="absolute inset-0 bg-gradient-to-b from-[#3b2f26]/70 via-[#6b4423]/40 to-[#3b2f26]/80" />
+        
+        <div className="relative z-10 text-center px-6 max-w-5xl mx-auto">
           <motion.h1
-            initial={{ opacity: 0, scale: 0.85, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-            className="text-[7rem] md:text-[11rem] font-black text-white leading-none mb-4 tracking-tight"
-            style={{ textShadow: '0 4px 40px rgba(0,150,199,0.5)' }}
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+            className="text-6xl md:text-8xl font-black text-[#fef6e4] leading-tight mb-6"
+            style={{ textShadow: '0 4px 30px rgba(0,0,0,0.4)' }}
           >
-            KAMB
+            أهلاً بكم في كامب كافيه
           </motion.h1>
 
           <motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.3 }}
-            className="text-xl md:text-2xl text-white/90 font-semibold mb-12 drop-shadow"
+            transition={{ duration: 0.9, delay: 0.3 }}
+            className="text-xl md:text-2xl text-[#fef6e4]/95 font-semibold mb-12 leading-relaxed max-w-3xl mx-auto"
           >
-            حيث يلتقي هدوء البحر بنكهة القهوة الغنية
+            مساحتكم الهادئة لفنجان قهوة مظبوط ومشروبات مبتكرة تناسب يومكم
           </motion.p>
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.5 }}
-            className="flex flex-col sm:flex-row items-center justify-center gap-4"
           >
-            <a
-              href="#menu"
-              className="inline-flex items-center justify-center px-10 py-4 rounded-full bg-[#0096c7] text-white text-lg font-bold transition-all hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(0,150,199,0.5)] active:scale-95"
+            <button
+              onClick={() => scrollToSection('menu')}
+              className="inline-flex items-center justify-center px-12 py-5 rounded-full bg-[#d4a574] text-[#3b2f26] text-lg font-black transition-all hover:bg-[#e0b685] hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(212,165,116,0.4)] active:scale-95"
             >
               تصفح المنيو
-            </a>
-            <button
-              onClick={() => setAuthOpen(true)}
-              className="inline-flex items-center justify-center px-10 py-4 rounded-full border-2 border-white/60 text-white text-lg font-bold backdrop-blur-sm hover:bg-white/15 transition-all hover:-translate-y-1 active:scale-95"
-            >
-              {isLoggedIn ? `مرحباً ${user!.name} 👋` : 'تسجيل الدخول'}
             </button>
           </motion.div>
         </div>
 
-        {/* Animated wave */}
+        {/* Decorative bottom curve */}
         <div className="absolute bottom-0 inset-x-0 leading-none pointer-events-none">
-          <svg viewBox="0 0 1440 100" preserveAspectRatio="none" className="w-full h-24 fill-[#f8f9fa]">
+          <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className="w-full h-32 fill-[#faf8f5]">
             <motion.path
-              d="M0,60 C240,100 480,20 720,60 C960,100 1200,20 1440,60 L1440,100 L0,100 Z"
-              animate={{ d: [
-                'M0,60 C240,100 480,20 720,60 C960,100 1200,20 1440,60 L1440,100 L0,100 Z',
-                'M0,40 C240,10  480,80 720,40 C960,10  1200,80 1440,40 L1440,100 L0,100 Z',
-                'M0,60 C240,100 480,20 720,60 C960,100 1200,20 1440,60 L1440,100 L0,100 Z',
-              ]}}
-              transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+              d="M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z"
+              animate={{ 
+                d: [
+                  'M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z',
+                  'M0,50 C360,20 720,100 1080,50 C1260,30 1380,90 1440,50 L1440,120 L0,120 Z',
+                  'M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z',
+                ]
+              }}
+              transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
             />
           </svg>
         </div>
       </section>
 
-      {/* ─── Menu ─── */}
-      <section id="menu" className="py-28 px-6 w-full">
-        <div className="max-w-7xl mx-auto">
+      {/* ─── MENU SECTION ─── */}
+      <section id="menu" className="py-24 px-6 w-full">
+        <div className="max-w-6xl mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-80px' }}
-            transition={{ duration: 0.6 }}
-            className="text-center mb-10"
+            viewport={{ once: true, margin: '-100px' }}
+            transition={{ duration: 0.7 }}
+            className="text-center mb-16"
           >
-            <p className="text-[#0096c7] font-semibold tracking-widest uppercase text-sm mb-3">اختر ما يناسبك</p>
-            <h2 className="text-5xl font-black text-[#03045e] inline-block relative pb-5">
-              منيو KAMB
-              <span className="absolute bottom-0 left-1/4 right-1/4 h-1 bg-gradient-to-r from-transparent via-[#0096c7] to-transparent rounded-full" />
+            <p className="text-[#8b6f47] font-bold tracking-widest uppercase text-sm mb-4">ما نقدمه لكم</p>
+            <h2 className="text-5xl md:text-6xl font-black text-[#3b2f26] inline-block relative pb-6">
+              قائمة المشروبات والمأكولات
+              <span className="absolute bottom-0 left-1/4 right-1/4 h-1.5 bg-gradient-to-r from-transparent via-[#d4a574] to-transparent rounded-full" />
             </h2>
           </motion.div>
 
-          {/* Category filter */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
-            className="flex flex-wrap justify-center gap-3 mb-12"
-          >
-            {CATEGORIES.map(cat => (
-              <button
-                key={cat}
-                onClick={() => setActiveCategory(cat)}
-                className="relative px-5 py-2.5 rounded-full text-sm font-bold transition-all duration-200"
-                style={{
-                  color: activeCategory === cat ? '#fff' : '#0077b6',
-                  background: activeCategory === cat ? '#0096c7' : '#f0f9ff',
-                  border: `1.5px solid ${activeCategory === cat ? '#0096c7' : '#ade8f4'}`,
-                  boxShadow: activeCategory === cat ? '0 6px 18px rgba(0,150,199,0.3)' : 'none',
-                  transform: activeCategory === cat ? 'translateY(-2px)' : 'none',
-                }}
+          <div className="grid md:grid-cols-2 gap-12">
+            {Object.entries(MENU_DATA).map(([category, items], catIndex) => (
+              <motion.div
+                key={category}
+                initial={{ opacity: 0, y: 40 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-80px' }}
+                transition={{ duration: 0.6, delay: catIndex * 0.1 }}
+                className="bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgba(59,47,38,0.08)] border border-[#e8dcc8]"
               >
-                {cat}
-              </button>
-            ))}
-          </motion.div>
-
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeCategory}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
-              transition={{ duration: 0.3 }}
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
-            >
-              {filtered.map((item, index) => (
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, y: 40 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: index * 0.05 }}
-                  onHoverStart={() => setActiveCard(item.id)}
-                  onHoverEnd={() => setActiveCard(null)}
-                  className="group relative bg-white rounded-2xl overflow-hidden border-2 transition-all duration-300 cursor-default"
-                  style={{
-                    boxShadow: activeCard === item.id ? '0 16px 40px rgba(0,150,199,0.18)' : '0 4px 16px rgba(0,0,0,0.05)',
-                    borderColor: activeCard === item.id ? '#0096c7' : 'transparent',
-                    transform: activeCard === item.id ? 'translateY(-6px)' : 'translateY(0)',
-                  }}
-                >
-                  <div className="h-1.5 bg-gradient-to-r from-[#ade8f4] via-[#0096c7] to-[#0077b6]" />
-
-                  <div className="p-6 flex flex-col h-full">
-                    <div className="flex items-start justify-between mb-4">
-                      <motion.span
-                        animate={{ scale: activeCard === item.id ? 1.15 : 1, rotate: activeCard === item.id ? 8 : 0 }}
-                        transition={{ type: 'spring', stiffness: 300 }}
-                        className="text-4xl select-none"
-                      >
-                        {item.emoji}
-                      </motion.span>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-[#0096c7] bg-[#e0f7ff] px-2.5 py-1 rounded-full">
-                          {item.category}
-                        </span>
-                        <AnimatePresence>
-                          {cartCount(item.id) > 0 && (
-                            <motion.span
-                              initial={{ scale: 0 }}
-                              animate={{ scale: 1 }}
-                              exit={{ scale: 0 }}
-                              className="bg-[#0096c7] text-white text-xs font-black w-6 h-6 rounded-full flex items-center justify-center"
-                            >
-                              {cartCount(item.id)}
-                            </motion.span>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    </div>
-
-                    <div className="flex-1">
-                      <h3 className="text-lg font-bold text-[#03045e] leading-snug mb-2">{item.name}</h3>
-                      <p className="text-[#2b2d42]/65 text-sm leading-relaxed mb-5">{item.description}</p>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3 mt-2">
-                      <span className="text-2xl font-black text-[#0096c7]">
-                        {item.price}
-                        <span className="text-sm font-semibold text-[#0077b6]/80 mr-0.5"> ج.م</span>
+                <h3 className="text-2xl font-black text-[#6b4423] mb-6 pb-4 border-b-2 border-[#d4a574]">
+                  {category}
+                </h3>
+                
+                <div className="space-y-4">
+                  {items.map((item, idx) => (
+                    <motion.div
+                      key={idx}
+                      initial={{ opacity: 0, x: -20 }}
+                      whileInView={{ opacity: 1, x: 0 }}
+                      viewport={{ once: true }}
+                      transition={{ duration: 0.4, delay: idx * 0.05 }}
+                      className="flex items-center justify-between py-3 border-b border-[#f5ede0] last:border-0 group hover:bg-[#fef6e4]/50 rounded-lg px-3 -mx-3 transition-colors"
+                    >
+                      <span className="text-[#3b2f26] font-semibold text-lg group-hover:text-[#6b4423] transition-colors">
+                        {item.name}
                       </span>
-
-                      <motion.button
-                        onClick={() => handleAdd(item)}
-                        whileTap={{ scale: 0.92 }}
-                        className="flex items-center gap-2 px-5 py-2.5 rounded-full font-bold text-sm transition-colors duration-300"
-                        style={{
-                          background: addedMap[item.id] ? '#0077b6' : activeCard === item.id ? '#0096c7' : '#f0f9ff',
-                          color: addedMap[item.id] || activeCard === item.id ? '#fff' : '#0077b6',
-                          border: '1.5px solid',
-                          borderColor: activeCard === item.id ? '#0096c7' : '#ade8f4',
-                        }}
-                      >
-                        <AnimatePresence mode="wait">
-                          {addedMap[item.id] ? (
-                            <motion.span key="added" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
-                              تمت الإضافة ✓
-                            </motion.span>
-                          ) : (
-                            <motion.span key="add" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="flex items-center gap-1.5">
-                              <Plus className="w-3.5 h-3.5" />
-                              إضافة للسلّة
-                            </motion.span>
-                          )}
-                        </AnimatePresence>
-                      </motion.button>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </motion.div>
-          </AnimatePresence>
+                      <span className="text-[#8b6f47] font-black text-xl">
+                        {item.price}
+                        <span className="text-sm font-bold mr-1">ج.م</span>
+                      </span>
+                    </motion.div>
+                  ))}
+                </div>
+              </motion.div>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* ─── Footer ─── */}
-      <footer className="mt-auto bg-[#03045e] py-8 text-center text-white border-t border-[#0096c7]/20">
-        <p className="font-semibold tracking-wide">جميع الحقوق محفوظة © 2026 لكافيه KAMB</p>
-      </footer>
-
-      {/* ─── Floating Cart ─── */}
-      <AnimatePresence>
-        {totalItems > 0 && (
+      {/* ─── CONTACT SECTION ─── */}
+      <section id="contact" className="py-24 px-6 w-full bg-gradient-to-b from-[#faf8f5] to-[#f5ede0]">
+        <div className="max-w-5xl mx-auto">
           <motion.div
-            initial={{ opacity: 0, y: 80, scale: 0.85 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 80, scale: 0.85 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-100px' }}
+            transition={{ duration: 0.7 }}
+            className="text-center mb-16"
           >
-            <motion.button
-              onClick={() => navigate('/cart')}
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              className="flex items-center gap-3 px-7 py-4 rounded-full bg-[#03045e] text-white shadow-[0_8px_32px_rgba(3,4,94,0.38)] font-bold text-base"
-            >
-              <ShoppingCart className="w-5 h-5 text-[#ade8f4]" />
-              <span>عرض السلّة</span>
-              <motion.span
-                key={totalItems}
-                initial={{ scale: 1.5 }}
-                animate={{ scale: 1 }}
-                className="bg-[#0096c7] text-white text-xs font-black w-7 h-7 rounded-full flex items-center justify-center"
-              >
-                {totalItems}
-              </motion.span>
-              <span className="border-r border-white/25 pl-3 ml-1 text-[#ade8f4] font-semibold">
-                {totalPrice} ج.م
-              </span>
-            </motion.button>
+            <p className="text-[#8b6f47] font-bold tracking-widest uppercase text-sm mb-4">نورونا</p>
+            <h2 className="text-5xl md:text-6xl font-black text-[#3b2f26] inline-block relative pb-6">
+              فروعنا وتواصل معنا
+              <span className="absolute bottom-0 left-1/4 right-1/4 h-1.5 bg-gradient-to-r from-transparent via-[#d4a574] to-transparent rounded-full" />
+            </h2>
           </motion.div>
-        )}
-      </AnimatePresence>
 
-      {/* Auth Modal */}
-      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="bg-white rounded-3xl p-10 shadow-[0_12px_40px_rgba(59,47,38,0.1)] border-2 border-[#e8dcc8]"
+          >
+            <div className="grid md:grid-cols-3 gap-8">
+              <div className="flex flex-col items-center text-center space-y-3">
+                <div className="w-16 h-16 rounded-full bg-[#d4a574]/20 flex items-center justify-center mb-2">
+                  <MapPin className="w-7 h-7 text-[#6b4423]" />
+                </div>
+                <h3 className="text-lg font-black text-[#3b2f26]">العنوان</h3>
+                <p className="text-[#6b4423] font-semibold leading-relaxed">
+                  مصر الجديدة، النزهة
+                </p>
+              </div>
+
+              <div className="flex flex-col items-center text-center space-y-3">
+                <div className="w-16 h-16 rounded-full bg-[#d4a574]/20 flex items-center justify-center mb-2">
+                  <Clock className="w-7 h-7 text-[#6b4423]" />
+                </div>
+                <h3 className="text-lg font-black text-[#3b2f26]">مواعيد العمل</h3>
+                <p className="text-[#6b4423] font-semibold leading-relaxed">
+                  يومياً من 8 صباحاً<br />حتى 12 منتصف الليل
+                </p>
+              </div>
+
+              <div className="flex flex-col items-center text-center space-y-3">
+                <div className="w-16 h-16 rounded-full bg-[#d4a574]/20 flex items-center justify-center mb-2">
+                  <Phone className="w-7 h-7 text-[#6b4423]" />
+                </div>
+                <h3 className="text-lg font-black text-[#3b2f26]">رقم الهاتف</h3>
+                <p className="text-[#6b4423] font-semibold" dir="ltr">
+                  01xxxxxxxxx
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-10 pt-8 border-t-2 border-[#e8dcc8] flex items-center justify-center gap-6">
+              <a 
+                href="#" 
+                className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#d4a574] to-[#c9935c] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95"
+              >
+                <Instagram className="w-5 h-5" />
+                الانستجرام
+              </a>
+              <a 
+                href="#" 
+                className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#4267B2] to-[#385898] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95"
+              >
+                <Facebook className="w-5 h-5" />
+                الفيسبوك
+              </a>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ─── FOOTER ─── */}
+      <footer className="mt-auto bg-[#3b2f26] py-8 text-center text-[#fef6e4] border-t-4 border-[#6b4423]">
+        <p className="font-bold text-lg tracking-wide">
+          جميع الحقوق محفوظة © كامب كافيه 2026
+        </p>
+      </footer>
     </div>
   );
 }
