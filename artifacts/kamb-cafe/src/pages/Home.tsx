@@ -1,64 +1,136 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useMemo } from 'react';
 import { motion, useScroll, useTransform, useSpring, AnimatePresence } from 'framer-motion';
-import { Phone, MapPin, Clock, Instagram, Facebook } from 'lucide-react';
+import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2 } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
 
-const MENU_DATA: Record<string, { name: string; price: number }[]> = {
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface MenuItem { name: string; price: number }
+interface CartItem  { name: string; price: number; qty: number }
+type CheckoutStep = 'cart' | 'form' | 'success';
+
+// ─── Menu data ────────────────────────────────────────────────────────────────
+const MENU_DATA: Record<string, MenuItem[]> = {
   'مشروبات ساخنة': [
-    { name: 'إسبريسو', price: 35 },
-    { name: 'لاتيه', price: 50 },
-    { name: 'كابتشينو', price: 50 },
-    { name: 'أمريكانو', price: 40 },
+    { name: 'إسبريسو',   price: 35 },
+    { name: 'لاتيه',     price: 50 },
+    { name: 'كابتشينو',  price: 50 },
+    { name: 'أمريكانو',  price: 40 },
   ],
   'مشروبات باردة وماتشا': [
-    { name: 'آيس لاتيه', price: 55 },
+    { name: 'آيس لاتيه',        price: 55 },
     { name: 'سبانش لاتيه بارد', price: 60 },
     { name: 'آيس ماتشا لاتيه', price: 65 },
-    { name: 'موهيتو منعش', price: 45 },
+    { name: 'موهيتو منعش',      price: 45 },
   ],
   'سندوتشات وخفايف': [
     { name: 'سندوتش تيركي مدخن', price: 70 },
-    { name: 'كرواسون جبنة', price: 40 },
-    { name: 'سندوتش كلوب', price: 80 },
+    { name: 'كرواسون جبنة',      price: 40 },
+    { name: 'سندوتش كلوب',       price: 80 },
   ],
   'الحلويات': [
     { name: 'مولتن كيك', price: 60 },
-    { name: 'تشيز كيك', price: 65 },
-    { name: 'براونيز', price: 45 },
+    { name: 'تشيز كيك',  price: 65 },
+    { name: 'براونيز',   price: 45 },
   ],
 };
 
 const FILTER_BUTTONS = [
-  { label: 'الكل', key: 'الكل' },
-  { label: 'مشروبات ساخنة', key: 'مشروبات ساخنة' },
-  { label: 'مشروبات باردة وماتشا', key: 'مشروبات باردة وماتشا' },
-  { label: 'حلويات وخفايف', key: 'حلويات وخفايف' },
+  { label: 'الكل',                  key: 'الكل' },
+  { label: 'مشروبات ساخنة',         key: 'مشروبات ساخنة' },
+  { label: 'مشروبات باردة وماتشا',  key: 'مشروبات باردة وماتشا' },
+  { label: 'حلويات وخفايف',         key: 'حلويات وخفايف' },
 ];
 
-function getFilteredCategories(active: string): [string, { name: string; price: number }[]][] {
+function getFilteredCategories(active: string): [string, MenuItem[]][] {
   if (active === 'الكل') return Object.entries(MENU_DATA);
-  if (active === 'حلويات وخفايف') {
-    return Object.entries(MENU_DATA).filter(
-      ([cat]) => cat === 'الحلويات' || cat === 'سندوتشات وخفايف'
-    );
-  }
-  return Object.entries(MENU_DATA).filter(([cat]) => cat === active);
+  if (active === 'حلويات وخفايف')
+    return Object.entries(MENU_DATA).filter(([c]) => c === 'الحلويات' || c === 'سندوتشات وخفايف');
+  return Object.entries(MENU_DATA).filter(([c]) => c === active);
 }
 
+// ─── Component ────────────────────────────────────────────────────────────────
 export default function Home() {
   const heroRef = useRef<HTMLDivElement>(null);
   const [activeFilter, setActiveFilter] = useState('الكل');
-  const { scrollY } = useScroll();
 
-  const rawParallax = useTransform(scrollY, [0, 800], [0, 250]);
-  const parallaxY = useSpring(rawParallax, { stiffness: 50, damping: 20 });
-  const headerBg = useTransform(scrollY, [0, 100], ['rgba(240,249,255,0)', 'rgba(240,249,255,0.97)']);
+  // Cart state
+  const [cart, setCart]               = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen]       = useState(false);
+  const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('cart');
+  const [form, setForm]               = useState({ name: '', phone: '', address: '' });
+  const [formErrors, setFormErrors]   = useState<Record<string, string>>({});
+  const [justAdded, setJustAdded]     = useState<string | null>(null);
+
+  // Scroll-driven header
+  const { scrollY } = useScroll();
+  const rawParallax  = useTransform(scrollY, [0, 800], [0, 250]);
+  const parallaxY    = useSpring(rawParallax, { stiffness: 50, damping: 20 });
+  const headerBg     = useTransform(scrollY, [0, 100], ['rgba(240,249,255,0)', 'rgba(240,249,255,0.97)']);
   const headerShadow = useTransform(scrollY, [0, 100], ['0 0 0 rgba(0,0,0,0)', '0 4px 24px rgba(12,45,74,0.08)']);
 
-  const scrollToSection = (id: string) => {
-    const element = document.getElementById(id);
-    element?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const scrollToSection = (id: string) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+
+  // ── Cart helpers ─────────────────────────────────────────────────────────
+  const cartCount = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
+  const cartTotal = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
+
+  function addToCart(item: MenuItem) {
+    setCart(prev => {
+      const exists = prev.find(c => c.name === item.name);
+      if (exists) return prev.map(c => c.name === item.name ? { ...c, qty: c.qty + 1 } : c);
+      return [...prev, { ...item, qty: 1 }];
+    });
+    // Brief "added" flash on button
+    setJustAdded(item.name);
+    setTimeout(() => setJustAdded(null), 900);
+  }
+
+  function updateQty(name: string, delta: number) {
+    setCart(prev =>
+      prev
+        .map(c => c.name === name ? { ...c, qty: c.qty + delta } : c)
+        .filter(c => c.qty > 0)
+    );
+  }
+
+  function removeFromCart(name: string) {
+    setCart(prev => prev.filter(c => c.name !== name));
+  }
+
+  function clearCart() {
+    setCart([]);
+  }
+
+  function openCart() {
+    setCheckoutStep('cart');
+    setCartOpen(true);
+  }
+
+  // ── Form validation & submit ─────────────────────────────────────────────
+  function validateForm() {
+    const errors: Record<string, string> = {};
+    if (!form.name.trim())    errors.name    = 'الاسم مطلوب';
+    if (!form.phone.trim())   errors.phone   = 'رقم الهاتف مطلوب';
+    if (!form.address.trim()) errors.address = 'العنوان مطلوب';
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!validateForm()) return;
+    setCheckoutStep('success');
+    clearCart();
+    setForm({ name: '', phone: '', address: '' });
+    setFormErrors({});
+  }
+
+  function closeCart() {
+    setCartOpen(false);
+    // Reset back to cart view after animation out
+    setTimeout(() => setCheckoutStep('cart'), 350);
+  }
 
   const filtered = getFilteredCategories(activeFilter);
 
@@ -76,15 +148,31 @@ export default function Home() {
             <span className="text-2xl font-black text-[#0369a1] tracking-tight">Kamb Cafe</span>
           </div>
 
-          <nav className="flex items-center gap-8 text-base font-bold">
-            <button onClick={() => scrollToSection('home')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">
-              الرئيسية
-            </button>
-            <button onClick={() => scrollToSection('menu')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">
-              المنيو
-            </button>
-            <button onClick={() => scrollToSection('contact')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">
-              فروعنا والتواصل
+          <nav className="flex items-center gap-6 text-base font-bold">
+            <button onClick={() => scrollToSection('home')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">الرئيسية</button>
+            <button onClick={() => scrollToSection('menu')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">المنيو</button>
+            <button onClick={() => scrollToSection('contact')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">فروعنا والتواصل</button>
+
+            {/* Header cart button */}
+            <button
+              onClick={openCart}
+              className="relative flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold shadow-md hover:shadow-[0_4px_16px_rgba(56,189,248,0.4)] hover:-translate-y-0.5 transition-all active:scale-95"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span className="hidden sm:inline">السلة</span>
+              <AnimatePresence>
+                {cartCount > 0 && (
+                  <motion.span
+                    key={cartCount}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    exit={{ scale: 0 }}
+                    className="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-[#34d399] text-[#0c2d4a] text-[11px] font-black flex items-center justify-center shadow"
+                  >
+                    {cartCount}
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </button>
           </nav>
         </div>
@@ -118,11 +206,7 @@ export default function Home() {
             مساحتكم الهادئة لفنجان قهوة مظبوط ومشروبات مبتكرة تناسب يومكم
           </motion.p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.5 }}
-          >
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.5 }}>
             <button
               onClick={() => scrollToSection('menu')}
               className="inline-flex items-center justify-center px-12 py-5 rounded-full bg-[#38bdf8] text-[#0c2d4a] text-lg font-black transition-all hover:bg-[#7dd3fc] hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(56,189,248,0.45)] active:scale-95"
@@ -132,18 +216,15 @@ export default function Home() {
           </motion.div>
         </div>
 
-        {/* Decorative bottom curve */}
         <div className="absolute bottom-0 inset-x-0 leading-none pointer-events-none">
           <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className="w-full h-32 fill-[#f0f9ff]">
             <motion.path
               d="M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z"
-              animate={{
-                d: [
-                  'M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z',
-                  'M0,50 C360,20 720,100 1080,50 C1260,30 1380,90 1440,50 L1440,120 L0,120 Z',
-                  'M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z',
-                ],
-              }}
+              animate={{ d: [
+                'M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z',
+                'M0,50 C360,20 720,100 1080,50 C1260,30 1380,90 1440,50 L1440,120 L0,120 Z',
+                'M0,70 C360,120 720,30 1080,70 C1260,90 1380,50 1440,70 L1440,120 L0,120 Z',
+              ]}}
               transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
             />
           </svg>
@@ -169,7 +250,7 @@ export default function Home() {
             </h2>
           </motion.div>
 
-          {/* ── FILTER BUTTONS ── */}
+          {/* Filter buttons */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -186,26 +267,18 @@ export default function Home() {
                   whileTap={{ scale: 0.95 }}
                   className="relative min-w-[7rem] px-6 py-3.5 rounded-full text-base md:text-lg font-bold transition-all duration-250 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]"
                   style={{
-                    background: isActive
-                      ? 'linear-gradient(135deg, #38bdf8 0%, #34d399 100%)'
-                      : '#ffffff',
+                    background: isActive ? 'linear-gradient(135deg, #38bdf8 0%, #34d399 100%)' : '#ffffff',
                     color: isActive ? '#0c2d4a' : '#0369a1',
                     border: isActive ? '2px solid transparent' : '2px solid #bae6fd',
-                    boxShadow: isActive
-                      ? '0 8px 24px rgba(56,189,248,0.38), 0 2px 6px rgba(52,211,153,0.22)'
-                      : '0 2px 8px rgba(12,45,74,0.06)',
+                    boxShadow: isActive ? '0 8px 24px rgba(56,189,248,0.38), 0 2px 6px rgba(52,211,153,0.22)' : '0 2px 8px rgba(12,45,74,0.06)',
                     transform: isActive ? 'translateY(-3px)' : 'translateY(0)',
                   }}
                 >
-                  {/* Active glow ring */}
                   {isActive && (
                     <motion.span
                       layoutId="filter-pill"
                       className="absolute inset-0 rounded-full"
-                      style={{
-                        background: 'linear-gradient(135deg, #38bdf8 0%, #34d399 100%)',
-                        zIndex: -1,
-                      }}
+                      style={{ background: 'linear-gradient(135deg, #38bdf8 0%, #34d399 100%)', zIndex: -1 }}
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                     />
                   )}
@@ -215,7 +288,7 @@ export default function Home() {
             })}
           </motion.div>
 
-          {/* ── MENU CARDS (animated on filter change) ── */}
+          {/* Menu cards */}
           <AnimatePresence mode="wait">
             <motion.div
               key={activeFilter}
@@ -238,75 +311,79 @@ export default function Home() {
                   </h3>
 
                   <div className="space-y-3">
-                    {items.map((item, idx) => (
-                      <motion.div
-                        key={idx}
-                        initial={{ opacity: 0, x: -16 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.35, delay: idx * 0.05 }}
-                        className="flex items-center gap-4 py-3 border-b border-[#e0f2fe] last:border-0 group hover:bg-[#e0f2fe]/50 rounded-2xl px-3 -mx-3 transition-all duration-200"
-                      >
-                        {/*
-                          ── IMAGE PLACEHOLDER ─────────────────────────────────────
-                          To swap in a real photo, replace this <div> with an <img>:
-
-                            <img
-                              src="/photos/espresso.jpg"
-                              alt={item.name}
-                              className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0
-                                         rounded-2xl object-cover
-                                         border border-[#bae6fd]
-                                         shadow-[0_4px_14px_rgba(56,189,248,0.18)]"
-                            />
-                          ──────────────────────────────────────────────────────────
-                        */}
-                        <div
-                          data-slot="menu-item-image"
-                          className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 rounded-2xl
-                                     border border-[#bae6fd]
-                                     shadow-[0_4px_14px_rgba(56,189,248,0.18)]
-                                     bg-gradient-to-br from-[#e0f2fe] via-[#cffafe] to-[#d1fae5]
-                                     flex flex-col items-center justify-center gap-1
-                                     group-hover:shadow-[0_6px_20px_rgba(56,189,248,0.3)]
-                                     group-hover:scale-[1.04]
-                                     transition-all duration-200 overflow-hidden"
+                    {items.map((item, idx) => {
+                      const inCart = cart.find(c => c.name === item.name);
+                      const isFlashing = justAdded === item.name;
+                      return (
+                        <motion.div
+                          key={idx}
+                          initial={{ opacity: 0, x: -16 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ duration: 0.35, delay: idx * 0.05 }}
+                          className="flex items-center gap-3 py-3 border-b border-[#e0f2fe] last:border-0 group hover:bg-[#e0f2fe]/50 rounded-2xl px-3 -mx-3 transition-all duration-200"
                         >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="w-6 h-6 sm:w-7 sm:h-7 text-[#38bdf8]/70"
+                          {/*
+                            ── IMAGE PLACEHOLDER ─────────────────────────────────────
+                            To swap in a real photo, replace this <div> with an <img>:
+                              <img
+                                src="/photos/espresso.jpg"
+                                alt={item.name}
+                                className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0
+                                           rounded-2xl object-cover
+                                           border border-[#bae6fd]
+                                           shadow-[0_4px_14px_rgba(56,189,248,0.18)]"
+                              />
+                            ──────────────────────────────────────────────────────────
+                          */}
+                          <div
+                            data-slot="menu-item-image"
+                            className="w-14 h-14 sm:w-16 sm:h-16 flex-shrink-0 rounded-2xl border border-[#bae6fd] shadow-[0_4px_14px_rgba(56,189,248,0.18)] bg-gradient-to-br from-[#e0f2fe] via-[#cffafe] to-[#d1fae5] flex flex-col items-center justify-center gap-0.5 group-hover:shadow-[0_6px_20px_rgba(56,189,248,0.3)] group-hover:scale-[1.04] transition-all duration-200 overflow-hidden"
                           >
-                            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-                            <circle cx="12" cy="13" r="3" />
-                          </svg>
-                          <span className="text-[9px] sm:text-[10px] font-bold text-[#0ea5e9]/60 leading-none tracking-wide">
-                            صورة
-                          </span>
-                        </div>
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 sm:w-6 sm:h-6 text-[#38bdf8]/70">
+                              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                              <circle cx="12" cy="13" r="3" />
+                            </svg>
+                            <span className="text-[8px] sm:text-[9px] font-bold text-[#0ea5e9]/60 leading-none">صورة</span>
+                          </div>
 
-                        {/* Item name + price */}
-                        <div className="flex flex-1 items-center justify-between min-w-0 gap-2">
-                          <span className="text-[#0c2d4a] font-semibold text-base sm:text-lg leading-snug group-hover:text-[#0369a1] transition-colors truncate">
+                          {/* Name */}
+                          <span className="flex-1 text-[#0c2d4a] font-semibold text-sm sm:text-base leading-snug group-hover:text-[#0369a1] transition-colors min-w-0 truncate">
                             {item.name}
                           </span>
-                          <span className="text-[#0369a1] font-black text-lg sm:text-xl whitespace-nowrap flex-shrink-0">
-                            {item.price}
-                            <span className="text-xs sm:text-sm font-bold mr-0.5">ج.م</span>
+
+                          {/* Price */}
+                          <span className="text-[#0369a1] font-black text-base sm:text-lg whitespace-nowrap flex-shrink-0">
+                            {item.price}<span className="text-xs font-bold mr-0.5">ج.م</span>
                           </span>
-                        </div>
-                      </motion.div>
-                    ))}
+
+                          {/* Add to cart button */}
+                          <motion.button
+                            whileTap={{ scale: 0.88 }}
+                            onClick={() => addToCart(item)}
+                            className={`flex-shrink-0 flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl font-black text-sm transition-all duration-300 shadow-sm ${
+                              isFlashing
+                                ? 'bg-[#34d399] text-white scale-110 shadow-[0_4px_12px_rgba(52,211,153,0.5)]'
+                                : inCart
+                                  ? 'bg-[#e0f2fe] text-[#0369a1] hover:bg-[#38bdf8] hover:text-white'
+                                  : 'bg-gradient-to-br from-[#38bdf8] to-[#0ea5e9] text-white hover:shadow-[0_4px_14px_rgba(56,189,248,0.4)] hover:-translate-y-0.5'
+                            }`}
+                            aria-label={`أضف ${item.name} إلى السلة`}
+                          >
+                            {isFlashing
+                              ? <CheckCircle2 className="w-4 h-4" />
+                              : inCart
+                                ? <span className="text-xs font-black">{inCart.qty}+</span>
+                                : <Plus className="w-4 h-4" />
+                            }
+                          </motion.button>
+                        </motion.div>
+                      );
+                    })}
                   </div>
                 </motion.div>
               ))}
             </motion.div>
           </AnimatePresence>
-
         </div>
       </section>
 
@@ -340,9 +417,7 @@ export default function Home() {
                   <MapPin className="w-7 h-7 text-[#0369a1]" />
                 </div>
                 <h3 className="text-lg font-black text-[#0c2d4a]">العنوان</h3>
-                <p className="text-[#0369a1] font-semibold leading-relaxed">
-                  مصر الجديدة، النزهة
-                </p>
+                <p className="text-[#0369a1] font-semibold leading-relaxed">مصر الجديدة، النزهة</p>
               </div>
 
               <div className="flex flex-col items-center text-center space-y-3">
@@ -350,9 +425,7 @@ export default function Home() {
                   <Clock className="w-7 h-7 text-[#0369a1]" />
                 </div>
                 <h3 className="text-lg font-black text-[#0c2d4a]">مواعيد العمل</h3>
-                <p className="text-[#0369a1] font-semibold leading-relaxed">
-                  يومياً من 8 صباحاً<br />حتى 12 منتصف الليل
-                </p>
+                <p className="text-[#0369a1] font-semibold leading-relaxed">يومياً من 8 صباحاً<br />حتى 12 منتصف الليل</p>
               </div>
 
               <div className="flex flex-col items-center text-center space-y-3">
@@ -360,26 +433,16 @@ export default function Home() {
                   <Phone className="w-7 h-7 text-[#0369a1]" />
                 </div>
                 <h3 className="text-lg font-black text-[#0c2d4a]">رقم الهاتف</h3>
-                <p className="text-[#0369a1] font-semibold" dir="ltr">
-                  01xxxxxxxxx
-                </p>
+                <p className="text-[#0369a1] font-semibold" dir="ltr">01xxxxxxxxx</p>
               </div>
             </div>
 
             <div className="mt-10 pt-8 border-t-2 border-[#bae6fd] flex items-center justify-center gap-6">
-              <a
-                href="#"
-                className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95"
-              >
-                <Instagram className="w-5 h-5" />
-                الانستجرام
+              <a href="#" className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95">
+                <Instagram className="w-5 h-5" />الانستجرام
               </a>
-              <a
-                href="#"
-                className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#4267B2] to-[#385898] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95"
-              >
-                <Facebook className="w-5 h-5" />
-                الفيسبوك
+              <a href="#" className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#4267B2] to-[#385898] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95">
+                <Facebook className="w-5 h-5" />الفيسبوك
               </a>
             </div>
           </motion.div>
@@ -388,10 +451,331 @@ export default function Home() {
 
       {/* ─── FOOTER ─── */}
       <footer className="mt-auto bg-[#0c2d4a] py-8 text-center text-white border-t-4 border-[#0369a1]">
-        <p className="font-bold text-lg tracking-wide">
-          جميع الحقوق محفوظة © كامب كافيه 2026
-        </p>
+        <p className="font-bold text-lg tracking-wide">جميع الحقوق محفوظة © كامب كافيه 2026</p>
       </footer>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          FLOATING CART BUTTON (mobile + desktop)
+      ═══════════════════════════════════════════════════════════════════════ */}
+      <AnimatePresence>
+        {cartCount > 0 && (
+          <motion.button
+            initial={{ opacity: 0, scale: 0.6, y: 24 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.6, y: 24 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+            onClick={openCart}
+            className="fixed bottom-6 left-6 z-40 flex items-center gap-3 px-5 py-3.5 rounded-2xl
+                       bg-gradient-to-r from-[#0369a1] to-[#0284c7]
+                       text-white font-black text-base
+                       shadow-[0_8px_32px_rgba(3,105,161,0.45)]
+                       hover:shadow-[0_12px_40px_rgba(3,105,161,0.55)]
+                       hover:-translate-y-1 active:scale-95 transition-all duration-200"
+            aria-label="افتح السلة"
+          >
+            <ShoppingCart className="w-5 h-5" />
+            <span>السلة</span>
+            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-[#34d399] text-[#0c2d4a] text-sm font-black">
+              {cartCount}
+            </span>
+            <span className="text-[#bae6fd] font-semibold text-sm">{cartTotal} ج.م</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          CART DRAWER — slides in from the right (RTL start)
+      ═══════════════════════════════════════════════════════════════════════ */}
+      <AnimatePresence>
+        {cartOpen && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              key="backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              onClick={closeCart}
+              className="fixed inset-0 z-50 bg-[#0c2d4a]/40 backdrop-blur-sm"
+            />
+
+            {/* Drawer panel */}
+            <motion.div
+              key="drawer"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+              className="fixed top-0 right-0 z-50 h-full w-full sm:w-[420px] bg-white shadow-[-12px_0_60px_rgba(12,45,74,0.15)] flex flex-col"
+            >
+              {/* ── Drawer header ── */}
+              <div className="flex items-center justify-between px-6 py-5 border-b border-[#e0f2fe] bg-gradient-to-l from-[#e0f2fe] to-white flex-shrink-0">
+                <div className="flex items-center gap-3">
+                  {checkoutStep === 'form' && (
+                    <button
+                      onClick={() => setCheckoutStep('cart')}
+                      className="w-8 h-8 rounded-full bg-[#e0f2fe] flex items-center justify-center hover:bg-[#bae6fd] transition-colors"
+                    >
+                      <ChevronRight className="w-4 h-4 text-[#0369a1]" />
+                    </button>
+                  )}
+                  <h2 className="text-xl font-black text-[#0c2d4a]">
+                    {checkoutStep === 'cart'    && 'سلة طلباتك 🛒'}
+                    {checkoutStep === 'form'    && 'بيانات التوصيل 🏠'}
+                    {checkoutStep === 'success' && 'تم الطلب! ✅'}
+                  </h2>
+                </div>
+                <button
+                  onClick={closeCart}
+                  className="w-9 h-9 rounded-full bg-[#f0f9ff] border border-[#bae6fd] flex items-center justify-center hover:bg-[#e0f2fe] transition-colors"
+                >
+                  <X className="w-4 h-4 text-[#0369a1]" />
+                </button>
+              </div>
+
+              {/* ── STEP: Cart items ── */}
+              <AnimatePresence mode="wait">
+                {checkoutStep === 'cart' && (
+                  <motion.div
+                    key="cart-step"
+                    initial={{ opacity: 0, x: 30 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -30 }}
+                    transition={{ duration: 0.22 }}
+                    className="flex flex-col flex-1 min-h-0"
+                  >
+                    {/* Items list */}
+                    <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+                      {cart.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center h-48 text-center gap-3">
+                          <span className="text-5xl">☕</span>
+                          <p className="text-[#0369a1] font-semibold text-lg">سلتك فاضية دلوقتي</p>
+                          <p className="text-[#64748b] text-sm">أضف منتجات من المنيو</p>
+                        </div>
+                      ) : (
+                        <AnimatePresence initial={false}>
+                          {cart.map((item) => (
+                            <motion.div
+                              key={item.name}
+                              layout
+                              initial={{ opacity: 0, y: -12 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, x: 60, transition: { duration: 0.2 } }}
+                              className="flex items-center gap-3 p-3 rounded-2xl bg-[#f0f9ff] border border-[#e0f2fe]"
+                            >
+                              {/* Item colour chip */}
+                              <div className="w-10 h-10 flex-shrink-0 rounded-xl bg-gradient-to-br from-[#bae6fd] to-[#cffafe] flex items-center justify-center">
+                                <span className="text-lg">☕</span>
+                              </div>
+
+                              {/* Name + price */}
+                              <div className="flex-1 min-w-0">
+                                <p className="font-bold text-[#0c2d4a] text-sm leading-tight truncate">{item.name}</p>
+                                <p className="text-[#0369a1] font-black text-base mt-0.5">
+                                  {item.price * item.qty}
+                                  <span className="text-xs font-bold mr-0.5">ج.م</span>
+                                </p>
+                              </div>
+
+                              {/* Qty controls */}
+                              <div className="flex items-center gap-1.5 flex-shrink-0">
+                                <button
+                                  onClick={() => updateQty(item.name, -1)}
+                                  className="w-7 h-7 rounded-lg bg-white border border-[#bae6fd] flex items-center justify-center hover:bg-[#e0f2fe] transition-colors active:scale-90"
+                                >
+                                  <Minus className="w-3 h-3 text-[#0369a1]" />
+                                </button>
+                                <span className="w-6 text-center font-black text-[#0c2d4a] text-sm">{item.qty}</span>
+                                <button
+                                  onClick={() => updateQty(item.name, 1)}
+                                  className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#38bdf8] to-[#0ea5e9] flex items-center justify-center hover:shadow-md transition-all active:scale-90"
+                                >
+                                  <Plus className="w-3 h-3 text-white" />
+                                </button>
+                              </div>
+
+                              {/* Remove */}
+                              <button
+                                onClick={() => removeFromCart(item.name)}
+                                className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-red-50 text-[#94a3b8] hover:text-red-400 transition-colors active:scale-90 flex-shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </motion.div>
+                          ))}
+                        </AnimatePresence>
+                      )}
+                    </div>
+
+                    {/* Cart footer */}
+                    {cart.length > 0 && (
+                      <div className="px-6 py-5 border-t border-[#e0f2fe] bg-gradient-to-t from-white to-[#f8fcff] flex-shrink-0 space-y-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#64748b] font-semibold">الإجمالي</span>
+                          <span className="text-2xl font-black text-[#0c2d4a]">
+                            {cartTotal}<span className="text-sm font-bold mr-1">ج.م</span>
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => setCheckoutStep('form')}
+                          className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-black text-lg shadow-[0_6px_24px_rgba(56,189,248,0.4)] hover:shadow-[0_8px_30px_rgba(56,189,248,0.5)] hover:-translate-y-0.5 active:scale-95 transition-all duration-200"
+                        >
+                          إكمال الطلب 🚀
+                        </button>
+                        <button
+                          onClick={clearCart}
+                          className="w-full py-2.5 rounded-xl text-[#94a3b8] text-sm font-semibold hover:text-red-400 hover:bg-red-50 transition-colors"
+                        >
+                          مسح السلة
+                        </button>
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+
+                {/* ── STEP: Delivery form ── */}
+                {checkoutStep === 'form' && (
+                  <motion.form
+                    key="form-step"
+                    onSubmit={handleSubmit}
+                    noValidate
+                    initial={{ opacity: 0, x: 30 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -30 }}
+                    transition={{ duration: 0.22 }}
+                    className="flex flex-col flex-1 min-h-0"
+                  >
+                    <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+
+                      {/* Order summary mini */}
+                      <div className="p-4 rounded-2xl bg-[#f0f9ff] border border-[#bae6fd] space-y-2">
+                        <p className="text-xs font-bold text-[#0369a1] uppercase tracking-wide mb-2">ملخص طلبك</p>
+                        {cart.map(i => (
+                          <div key={i.name} className="flex justify-between text-sm">
+                            <span className="text-[#0c2d4a] font-semibold">{i.name} <span className="text-[#64748b]">× {i.qty}</span></span>
+                            <span className="text-[#0369a1] font-black">{i.price * i.qty} ج.م</span>
+                          </div>
+                        ))}
+                        <div className="pt-2 border-t border-[#bae6fd] flex justify-between font-black text-[#0c2d4a]">
+                          <span>الإجمالي</span>
+                          <span>{cartTotal} ج.م</span>
+                        </div>
+                      </div>
+
+                      {/* Name field */}
+                      <div className="space-y-1.5">
+                        <label className="block text-sm font-bold text-[#0c2d4a]">الاسم الكريم *</label>
+                        <input
+                          type="text"
+                          placeholder="أدخل اسمك"
+                          value={form.name}
+                          onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFormErrors(er => ({ ...er, name: '' })); }}
+                          className={`w-full px-4 py-3.5 rounded-2xl border-2 text-[#0c2d4a] font-semibold bg-[#f8fcff] placeholder:text-[#94a3b8] placeholder:font-normal focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all ${formErrors.name ? 'border-red-300 bg-red-50' : 'border-[#bae6fd]'}`}
+                        />
+                        {formErrors.name && <p className="text-red-400 text-xs font-semibold">{formErrors.name}</p>}
+                      </div>
+
+                      {/* Phone field */}
+                      <div className="space-y-1.5">
+                        <label className="block text-sm font-bold text-[#0c2d4a]">رقم الهاتف *</label>
+                        <input
+                          type="tel"
+                          placeholder="01xxxxxxxxx"
+                          dir="ltr"
+                          value={form.phone}
+                          onChange={e => { setForm(f => ({ ...f, phone: e.target.value })); setFormErrors(er => ({ ...er, phone: '' })); }}
+                          className={`w-full px-4 py-3.5 rounded-2xl border-2 text-[#0c2d4a] font-semibold bg-[#f8fcff] placeholder:text-[#94a3b8] placeholder:font-normal focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all ${formErrors.phone ? 'border-red-300 bg-red-50' : 'border-[#bae6fd]'}`}
+                        />
+                        {formErrors.phone && <p className="text-red-400 text-xs font-semibold">{formErrors.phone}</p>}
+                      </div>
+
+                      {/* Address field */}
+                      <div className="space-y-1.5">
+                        <label className="block text-sm font-bold text-[#0c2d4a]">عنوان التوصيل *</label>
+                        <textarea
+                          rows={3}
+                          placeholder="الشارع، الحي، المدينة..."
+                          value={form.address}
+                          onChange={e => { setForm(f => ({ ...f, address: e.target.value })); setFormErrors(er => ({ ...er, address: '' })); }}
+                          className={`w-full px-4 py-3.5 rounded-2xl border-2 text-[#0c2d4a] font-semibold bg-[#f8fcff] placeholder:text-[#94a3b8] placeholder:font-normal focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all resize-none ${formErrors.address ? 'border-red-300 bg-red-50' : 'border-[#bae6fd]'}`}
+                        />
+                        {formErrors.address && <p className="text-red-400 text-xs font-semibold">{formErrors.address}</p>}
+                      </div>
+
+                      {/* Payment method — fixed Cash on Delivery */}
+                      <div className="space-y-1.5">
+                        <label className="block text-sm font-bold text-[#0c2d4a]">طريقة الدفع</label>
+                        <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 border-[#34d399] bg-[#f0fdf4]">
+                          <div className="w-5 h-5 rounded-full border-2 border-[#34d399] flex items-center justify-center flex-shrink-0">
+                            <div className="w-2.5 h-2.5 rounded-full bg-[#34d399]" />
+                          </div>
+                          <div>
+                            <p className="font-black text-[#0c2d4a] text-sm">الدفع عند الاستلام</p>
+                            <p className="text-[#64748b] text-xs font-medium">Cash on Delivery</p>
+                          </div>
+                          <span className="mr-auto text-[#34d399] font-black text-lg">💵</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Form footer */}
+                    <div className="px-6 py-5 border-t border-[#e0f2fe] bg-gradient-to-t from-white to-[#f8fcff] flex-shrink-0">
+                      <button
+                        type="submit"
+                        className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#34d399] to-[#10b981] text-white font-black text-lg shadow-[0_6px_24px_rgba(52,211,153,0.4)] hover:shadow-[0_8px_30px_rgba(52,211,153,0.5)] hover:-translate-y-0.5 active:scale-95 transition-all duration-200"
+                      >
+                        تأكيد الطلب ✅
+                      </button>
+                    </div>
+                  </motion.form>
+                )}
+
+                {/* ── STEP: Success ── */}
+                {checkoutStep === 'success' && (
+                  <motion.div
+                    key="success-step"
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex-1 flex flex-col items-center justify-center px-8 text-center gap-6"
+                  >
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.1 }}
+                      className="w-24 h-24 rounded-full bg-gradient-to-br from-[#34d399] to-[#10b981] flex items-center justify-center shadow-[0_8px_32px_rgba(52,211,153,0.45)]"
+                    >
+                      <CheckCircle2 className="w-12 h-12 text-white" />
+                    </motion.div>
+
+                    <div className="space-y-2">
+                      <h3 className="text-2xl font-black text-[#0c2d4a]">تم استلام طلبك! 🎉</h3>
+                      <p className="text-[#0369a1] font-semibold leading-relaxed">
+                        شكراً لطلبك من كامب كافيه.<br />
+                        هنتواصل معاك قريباً لتأكيد التوصيل.
+                      </p>
+                    </div>
+
+                    <div className="w-full p-4 rounded-2xl bg-[#f0fdf4] border-2 border-[#34d399]/50 text-center">
+                      <p className="text-sm font-bold text-[#0c2d4a]">طريقة الدفع</p>
+                      <p className="text-[#10b981] font-black mt-1">💵 الدفع عند الاستلام</p>
+                    </div>
+
+                    <button
+                      onClick={closeCart}
+                      className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-black text-lg shadow-[0_6px_24px_rgba(56,189,248,0.4)] hover:-translate-y-0.5 active:scale-95 transition-all duration-200"
+                    >
+                      متابعة التصفح ☕
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
     </div>
   );
 }
