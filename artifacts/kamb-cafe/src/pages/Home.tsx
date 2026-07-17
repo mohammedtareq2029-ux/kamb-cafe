@@ -120,6 +120,27 @@ export default function Home() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!validateForm()) return;
+
+    // Build the formatted Arabic WhatsApp message
+    const itemsList = cart
+      .map(i => `  - ${i.name} × ${i.qty} = ${i.price * i.qty} ج.م`)
+      .join('\n');
+    const message =
+`🛍️ طلب دليفري جديد من موقع كافيه كامب
+👤 الاسم: ${form.name}
+📞 الرقم: ${form.phone}
+📍 العنوان: ${form.address}
+☕ الطلبات:
+${itemsList}
+💰 إجمالي الحساب: ${cartTotal} EGP`;
+
+    // Open WhatsApp with the pre-filled message (Egyptian number in international format)
+    window.open(
+      `https://wa.me/201019475864?text=${encodeURIComponent(message)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+
     setCheckoutStep('success');
     clearCart();
     setForm({ name: '', phone: '', address: '' });
