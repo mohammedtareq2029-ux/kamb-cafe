@@ -1,6 +1,6 @@
 import { useRef, useState, useMemo, useEffect } from 'react';
 import { motion, useScroll, useTransform, useSpring, AnimatePresence } from 'framer-motion';
-import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, UserCircle, History } from 'lucide-react';
+import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, UserCircle, History, ShieldCheck } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
 import { getMenuWithPrices, MenuItem, PRICES_KEY } from '@/lib/menuData';
 import { useAuth } from '@/contexts/AuthContext';
@@ -160,53 +160,64 @@ export default function Home() {
         style={{ backgroundColor: headerBg, boxShadow: headerShadow }}
         className="fixed top-0 inset-x-0 z-50 backdrop-blur-lg"
       >
-        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">☕</span>
-            <span className="text-2xl font-black text-[#0369a1] tracking-widest">KAMB</span>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-2">
+
+          {/* ── Logo ── */}
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <span className="text-xl sm:text-2xl">☕</span>
+            <span className="text-lg sm:text-2xl font-black text-[#0369a1] tracking-widest">KAMB</span>
           </div>
 
-          <nav className="flex items-center gap-6 text-base font-bold">
-            <button onClick={() => scrollToSection('home')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">الرئيسية</button>
-            <button onClick={() => scrollToSection('menu')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">المنيو</button>
-            <button onClick={() => scrollToSection('contact')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors">فروعنا والتواصل</button>
+          {/* ── Centre nav (hidden on mobile) ── */}
+          <nav className="hidden md:flex items-center gap-5 text-base font-bold">
+            <button onClick={() => scrollToSection('home')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">الرئيسية</button>
+            <button onClick={() => scrollToSection('menu')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">المنيو</button>
+            <button onClick={() => scrollToSection('contact')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">فروعنا والتواصل</button>
+          </nav>
+
+          {/* ── Right action group ── */}
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+
+            {/* Admin link */}
+            <a
+              href="/admin"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border border-[#bae6fd] text-[#0369a1] text-sm font-bold hover:bg-[#e0f2fe] hover:border-[#0369a1] transition-all active:scale-95 whitespace-nowrap"
+              title="لوحة الإدارة"
+            >
+              <ShieldCheck className="w-4 h-4 flex-shrink-0" />
+              <span className="hidden sm:inline">الإدارة</span>
+            </a>
 
             {/* Auth button */}
             {user ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
                   onClick={() => setHistoryOpen(true)}
-                  className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full border border-[#bae6fd] text-[#0369a1] text-sm font-bold hover:bg-[#e0f2fe] transition-all active:scale-95"
+                  className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border border-[#bae6fd] text-[#0369a1] text-sm font-bold hover:bg-[#e0f2fe] transition-all active:scale-95"
                 >
-                  <History className="w-4 h-4" />
-                  <span className="hidden md:inline">طلباتي</span>
+                  <History className="w-4 h-4 flex-shrink-0" />
+                  <span className="hidden sm:inline">طلباتي</span>
                 </button>
-                <button
-                  onClick={() => setHistoryOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#f0f9ff] border border-[#bae6fd] text-[#0369a1] font-bold hover:bg-[#e0f2fe] transition-all active:scale-95 sm:hidden"
-                >
-                  <UserCircle className="w-4 h-4" />
-                </button>
-                <span className="hidden lg:block text-sm font-semibold text-[#0ea5e9] max-w-[100px] truncate">
+                <span className="hidden lg:block text-sm font-semibold text-[#0ea5e9] max-w-[90px] truncate">
                   {user.name}
                 </span>
               </div>
             ) : (
               <button
                 onClick={() => setAuthOpen(true)}
-                className="flex items-center gap-2 px-4 py-2 rounded-full border-2 border-[#38bdf8] text-[#0369a1] font-bold text-sm hover:bg-[#e0f2fe] hover:border-[#0369a1] transition-all active:scale-95"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border-2 border-[#38bdf8] text-[#0369a1] font-bold text-sm hover:bg-[#e0f2fe] hover:border-[#0369a1] transition-all active:scale-95"
               >
-                <LogIn className="w-4 h-4" />
+                <LogIn className="w-4 h-4 flex-shrink-0" />
                 <span className="hidden sm:inline">دخول</span>
               </button>
             )}
 
-            {/* Header cart button */}
+            {/* Cart button */}
             <button
               onClick={openCart}
-              className="relative flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold shadow-md hover:shadow-[0_4px_16px_rgba(56,189,248,0.4)] hover:-translate-y-0.5 transition-all active:scale-95"
+              className="relative flex items-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold shadow-md hover:shadow-[0_4px_16px_rgba(56,189,248,0.4)] hover:-translate-y-0.5 transition-all active:scale-95"
             >
-              <ShoppingCart className="w-4 h-4" />
+              <ShoppingCart className="w-4 h-4 flex-shrink-0" />
               <span className="hidden sm:inline">السلة</span>
               <AnimatePresence>
                 {cartCount > 0 && (
@@ -222,7 +233,7 @@ export default function Home() {
                 )}
               </AnimatePresence>
             </button>
-          </nav>
+          </div>
         </div>
       </motion.header>
 
