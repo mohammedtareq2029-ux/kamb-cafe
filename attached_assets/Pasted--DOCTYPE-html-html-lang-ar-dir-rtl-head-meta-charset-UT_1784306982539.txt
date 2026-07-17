@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kamb Cafe - كامب كافيه</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- 1. الشعار والقائمة العلوية -->
+    <header>
+        <div class="logo">Kamb Cafe ☕</div>
+        <nav>
+            <a href="#home">الرئيسية</a>
+            <a href="#menu">المنيو</a>
+            <a href="#contact">فروعنا والتواصل</a>
+        </nav>
+    </header>
+
+    <!-- 2. القسم الرئيسي (ترحيب بالزبون) -->
+    <section id="home" class="hero-section">
+        <div class="hero-content">
+            <h1>أهلاً بكم في كامب كافيه</h1>
+            <p>مساحتكم الهادئة لفنجان قهوة مظبوط ومشروبات مبتكرة تناسب يومكم</p>
+            <a href="#menu" class="btn">تصفح المنيو</a>
+        </div>
+    </section>
+
+    <!-- 3. قسم المنيو -->
+    <main id="menu">
+        <h2 class="section-title">قائمة المشروبات والمأكولات</h2>
+        
+        <div class="menu-container">
+            <!-- المشروبات الساخنة -->
+            <section class="menu-section">
+                <h3>مشروبات ساخنة</h3>
+                <ul>
+                    <li><span>إسبريسو</span> <span>35 EGP</span></li>
+                    <li><span>لاتيه</span> <span>50 EGP</span></li>
+                    <li><span>كابتشينو</span> <span>50 EGP</span></li>
+                    <li><span>أمريكانو</span> <span>40 EGP</span></li>
+                </ul>
+            </section>
+
+            <!-- المشروبات الباردة -->
+            <section class="menu-section">
+                <h3>مشروبات باردة وماتشا</h3>
+                <ul>
+                    <li><span>آيس لاتيه</span> <span>55 EGP</span></li>
+                    <li><span>سبانش لاتيه بارد</span> <span>60 EGP</span></li>
+                    <li><span>آيس ماتشا لاتيه</span> <span>65 EGP</span></li>
+                    <li><span>موهيتو منعش</span> <span>45 EGP</span></li>
+                </ul>
+            </section>
+
+            <!-- السندوتشات -->
+            <section class="menu-section">
+                <h3>سندوتشات وخفايف</h3>
+                <ul>
+                    <li><span>سندوتش تيركي مدخن</span> <span>70 EGP</span></li>
+                    <li><span>كرواسون جبنة</span> <span>40 EGP</span></li>
+                    <li><span>سندوتش كلوب</span> <span>80 EGP</span></li>
+                </ul>
+            </section>
+
+            <!-- الحلويات -->
+            <section class="menu-section">
+                <h3>الحلويات</h3>
+                <ul>
+                    <li><span>مولتن كيك</span> <span>60 EGP</span></li>
+                    <li><span>تشيز كيك</span> <span>65 EGP</span></li>
+                    <li><span>براونيز</span> <span>45 EGP</span></li>
+                </ul>
+            </section>
+        </div>
+    </main>
+
+    <!-- 4. قسم التواصل والموقع -->
+    <section id="contact" class="contact-section">
+        <h2>فروعنا وتواصل معنا</h2>
+        <div class="contact-grid">
+            <div class="contact-info">
+                <p>📍 <strong>العنوان:</strong> مصر الجديدة، النزهة</p>
+                <p>🕒 <strong>مواعيد العمل:</strong> يومياً من 8 صباحاً حتى 12 منتصف الليل</p>
+                <p>📞 <strong dir="ltr">رقم الهاتف:</strong> 01xxxxxxxxx</p>
+            </div>
+            <div class="social-links">
+                <h3>تابعنا على السوشيال ميديا</h3>
+                <a href="#" target="_blank">الانستجرام 📸</a> | 
+                <a href="#" target="_blank">الفيسبوك 🔵</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- الفوتر (أسفل الصفحة) -->
+    <footer>
+        <p>جميع الحقوق محفوظة © كامب كافيه 2026</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
