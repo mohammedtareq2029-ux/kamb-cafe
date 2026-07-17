@@ -135,44 +135,76 @@ export default function Home() {
         <div className="absolute inset-0 bg-gradient-to-b from-[#03045e]/55 via-[#0096c7]/20 to-[#03045e]/70" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_60%,rgba(173,232,244,0.18)_0%,transparent_70%)] animate-pulse" />
 
-        {/* ── Top banner — edge-to-edge ── */}
+        {/* ── Wooden sign — full-width, pinned just below header ── */}
         <motion.div
-          initial={{ opacity: 0, y: -40 }}
+          initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: 'easeOut' }}
-          className="absolute top-20 inset-x-0 z-10 flex items-center justify-center gap-4 py-3 px-6"
-          style={{
-            background: 'linear-gradient(135deg, #03045e 0%, #023e8a 50%, #03045e 100%)',
-            borderBottom: '2px solid rgba(173,232,244,0.35)',
-          }}
+          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute top-20 inset-x-0 z-10"
         >
-          {/* Left rope decoration */}
-          <div className="flex items-center gap-2 flex-1">
-            <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#ade8f4]/50 to-[#ade8f4]/80" />
-            <span className="text-[#ade8f4]/60 text-lg">⚓</span>
+          {/* Rope hooks */}
+          <div className="flex justify-between px-8 mb-[-2px] pointer-events-none select-none">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="flex flex-col items-center gap-0">
+                <div className="w-1 h-4 bg-[#8B6914]/70 rounded-b" />
+                <div className="w-3 h-3 rounded-full border-2 border-[#8B6914]/80 bg-[#c9a84c]/30" />
+              </div>
+            ))}
           </div>
 
-          {/* Main text */}
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="text-[#ade8f4] text-xs tracking-[0.3em] uppercase font-semibold opacity-70">— —</span>
-            <h2
-              className="text-white font-black tracking-[0.18em] uppercase whitespace-nowrap"
-              style={{
-                fontSize: 'clamp(1rem, 2.5vw, 1.6rem)',
-                textShadow: '0 0 20px rgba(0,150,199,0.6)',
-                fontFamily: 'Georgia, serif',
-                letterSpacing: '0.22em',
-              }}
-            >
-              KAMB <span style={{ color: '#ade8f4' }}>CAFÉ</span>
-            </h2>
-            <span className="text-[#ade8f4] text-xs tracking-[0.3em] uppercase font-semibold opacity-70">— —</span>
-          </div>
+          {/* The sign board */}
+          <div
+            className="mx-0 w-full flex items-center justify-between px-10 py-3.5 select-none"
+            style={{
+              background: 'linear-gradient(180deg, #7c4a1e 0%, #5c3310 40%, #7c4a1e 70%, #4a2508 100%)',
+              borderTop: '3px solid #a0622a',
+              borderBottom: '4px solid #3b1e08',
+              boxShadow: '0 6px 24px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,200,100,0.15)',
+            }}
+          >
+            {/* Wood grain lines */}
+            <div className="absolute inset-0 opacity-10 pointer-events-none" style={{
+              backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 8px, rgba(255,255,255,0.08) 8px, rgba(255,255,255,0.08) 9px)',
+            }} />
 
-          {/* Right rope decoration */}
-          <div className="flex items-center gap-2 flex-1">
-            <span className="text-[#ade8f4]/60 text-lg">☕</span>
-            <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#ade8f4]/50 to-[#ade8f4]/80" />
+            {/* Left ornament */}
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="text-[#f4c56a] text-xl opacity-80">✦</span>
+              <div className="h-px w-16 bg-gradient-to-r from-transparent to-[#f4c56a]/50" />
+            </div>
+
+            {/* Main text */}
+            <div className="flex items-center gap-3">
+              <span
+                className="font-black tracking-[0.25em] uppercase text-[#f4c56a]"
+                style={{
+                  fontSize: 'clamp(1.1rem, 2.8vw, 1.75rem)',
+                  fontFamily: 'Georgia, "Times New Roman", serif',
+                  textShadow: '0 1px 4px rgba(0,0,0,0.7), 0 0 12px rgba(244,197,106,0.3)',
+                  letterSpacing: '0.28em',
+                }}
+              >
+                KAMB
+              </span>
+              <span className="text-[#f4c56a]/40 text-sm font-bold">|</span>
+              <span
+                className="font-semibold tracking-[0.2em] uppercase text-[#ffe9a8]"
+                style={{
+                  fontSize: 'clamp(0.85rem, 2vw, 1.3rem)',
+                  fontFamily: 'Georgia, "Times New Roman", serif',
+                  textShadow: '0 1px 4px rgba(0,0,0,0.7)',
+                  letterSpacing: '0.24em',
+                }}
+              >
+                CAFÉ
+              </span>
+            </div>
+
+            {/* Right ornament */}
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="h-px w-16 bg-gradient-to-l from-transparent to-[#f4c56a]/50" />
+              <span className="text-[#f4c56a] text-xl opacity-80">✦</span>
+            </div>
           </div>
         </motion.div>
 
