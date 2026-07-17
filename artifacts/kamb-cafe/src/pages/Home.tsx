@@ -100,6 +100,9 @@ export default function Home() {
   }
 
   // ── Form validation & submit ─────────────────────────────────────────────
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+
   function validateForm() {
     const errors: Record<string, string> = {};
     if (!form.name.trim())    errors.name    = 'الاسم مطلوب';
@@ -109,40 +112,36 @@ export default function Home() {
     return Object.keys(errors).length === 0;
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!validateForm()) return;
-
-    // Build the formatted Arabic WhatsApp message
-    const itemsList = cart
-      .map(i => `  - ${i.name} × ${i.qty} = ${i.price * i.qty} ج.م`)
-      .join('\n');
-    const message =
-`🛍️ طلب دليفري جديد من موقع كافيه كامب
-👤 الاسم: ${form.name}
-📞 الرقم: ${form.phone}
-📍 العنوان: ${form.address}
-☕ الطلبات:
-${itemsList}
-💰 إجمالي الحساب: ${cartTotal} EGP`;
-
-    // Open WhatsApp with the pre-filled message (Egyptian number in international format)
-    window.open(
-      `https://wa.me/201019475864?text=${encodeURIComponent(message)}`,
-      '_blank',
-      'noopener,noreferrer'
-    );
-
-    // Save order to account history (fire-and-forget — don't block UX)
-    if (user) {
-      saveOrder({ items: cart, total: cartTotal, address: form.address, phone: form.phone })
-        .catch(() => {});
+    setSubmitError('');
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: form.name,
+          phone:        form.phone,
+          address:      form.address,
+          items:        cart,
+          total:        cartTotal,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? 'حدث خطأ، حاول مرة أخرى');
+      }
+      setCheckoutStep('success');
+      clearCart();
+      setForm({ name: '', phone: '', address: '' });
+      setFormErrors({});
+    } catch (err: any) {
+      setSubmitError(err?.message ?? 'حدث خطأ في إرسال الطلب');
+    } finally {
+      setSubmitting(false);
     }
-
-    setCheckoutStep('success');
-    clearCart();
-    setForm({ name: '', phone: '', address: '' });
-    setFormErrors({});
   }
 
   function closeCart() {
@@ -809,12 +808,30 @@ ${itemsList}
                     </div>
 
                     {/* Form footer */}
-                    <div className="px-6 py-5 border-t border-[#e0f2fe] bg-gradient-to-t from-white to-[#f8fcff] flex-shrink-0">
+                    <div className="px-6 py-5 border-t border-[#e0f2fe] bg-gradient-to-t from-white to-[#f8fcff] flex-shrink-0 space-y-3">
+                      {submitError && (
+                        <p className="text-red-500 text-sm font-semibold text-center bg-red-50 rounded-xl px-4 py-2.5 border border-red-200">
+                          ⚠️ {submitError}
+                        </p>
+                      )}
                       <button
                         type="submit"
-                        className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#34d399] to-[#10b981] text-white font-black text-lg shadow-[0_6px_24px_rgba(52,211,153,0.4)] hover:shadow-[0_8px_30px_rgba(52,211,153,0.5)] hover:-translate-y-0.5 active:scale-95 transition-all duration-200"
+                        disabled={submitting}
+                        className={`w-full py-4 rounded-2xl font-black text-lg transition-all duration-200 flex items-center justify-center gap-2 ${
+                          submitting
+                            ? 'bg-[#a7f3d0] text-[#065f46] cursor-not-allowed'
+                            : 'bg-gradient-to-r from-[#34d399] to-[#10b981] text-white shadow-[0_6px_24px_rgba(52,211,153,0.4)] hover:shadow-[0_8px_30px_rgba(52,211,153,0.5)] hover:-translate-y-0.5 active:scale-95'
+                        }`}
                       >
-                        تأكيد الطلب ✅
+                        {submitting ? (
+                          <>
+                            <svg className="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                            </svg>
+                            جاري إرسال الطلب…
+                          </>
+                        ) : 'تأكيد الطلب ✅'}
                       </button>
                     </div>
                   </motion.form>

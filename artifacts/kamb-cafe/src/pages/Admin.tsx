@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Lock, LogOut, Save, RotateCcw, CheckCircle2,
   ShieldCheck, Coffee, AlertTriangle, Eye, EyeOff,
+  Bell, BellOff, Package, Check, X, Phone, MapPin,
+  User, Clock, ShoppingBag, ChevronDown, ChevronUp,
+  Loader2,
 } from 'lucide-react';
 import {
   DEFAULT_MENU,
@@ -14,11 +17,25 @@ import {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const PASSWORD     = 'Kamb2026';
+const ADMIN_KEY    = 'Kamb2026';
 const SESSION_KEY  = 'kamb_admin_authed';
+const POLL_MS      = 4000;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type ToastKind = 'success' | 'error' | 'warning';
 interface Toast { id: number; message: string; kind: ToastKind }
+
+interface OrderItem { name: string; price: number; qty: number }
+interface AdminOrder {
+  id:           number;
+  customerName: string;
+  phone:        string;
+  address:      string;
+  items:        OrderItem[];
+  total:        number;
+  status:       'pending' | 'accepted' | 'rejected';
+  createdAt:    string;
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function buildDraftPrices(): Record<string, number> {
@@ -32,28 +49,425 @@ function buildDraftPrices(): Record<string, number> {
   return draft;
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+async function adminFetch(path: string, opts: RequestInit = {}) {
+  const res = await fetch(`/api/admin${path}`, {
+    headers: {
+      'Content-Type':  'application/json',
+      'X-Admin-Key':   ADMIN_KEY,
+      ...(opts.headers ?? {}),
+    },
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? 'خطأ في الخادم');
+  return data;
+}
+
+// ─── Chime (Web Audio API) ────────────────────────────────────────────────────
+function playChime() {
+  try {
+    const AudioCtx = window.AudioContext ?? (window as any).webkitAudioContext;
+    const ctx = new AudioCtx();
+    // Bright ascending major chord: C5 → E5 → G5 → C6
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.13;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.28, t + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      osc.start(t);
+      osc.stop(t + 0.55);
+    });
+  } catch { /* AudioContext not available */ }
+}
+
+// ─── Time formatter ───────────────────────────────────────────────────────────
+function formatTime(iso: string) {
+  const d = new Date(iso);
+  return d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+}
+function formatDate(iso: string) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
+}
+
+// ─── Status badge ─────────────────────────────────────────────────────────────
+function StatusBadge({ status }: { status: AdminOrder['status'] }) {
+  const map = {
+    pending:  { label: 'قيد الانتظار', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
+    accepted: { label: 'مقبول',        cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
+    rejected: { label: 'مرفوض',        cls: 'bg-red-500/15 text-red-400 border-red-500/30' },
+  };
+  const { label, cls } = map[status];
+  return (
+    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${cls}`}>
+      {label}
+    </span>
+  );
+}
+
+// ─── Order Card ───────────────────────────────────────────────────────────────
+function OrderCard({
+  order,
+  onAccept,
+  onReject,
+  updating,
+}: {
+  order: AdminOrder;
+  onAccept: (id: number) => void;
+  onReject: (id: number) => void;
+  updating: boolean;
+}) {
+  const [expanded, setExpanded] = useState(true);
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: -16, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.18 } }}
+      className={`rounded-2xl border overflow-hidden shadow-[0_6px_24px_rgba(0,0,0,0.25)] transition-colors ${
+        order.status === 'pending'
+          ? 'bg-[#0f2040] border-[#38bdf8]/40'
+          : order.status === 'accepted'
+          ? 'bg-[#0f2040] border-emerald-500/30'
+          : 'bg-[#0f2040] border-red-500/20 opacity-70'
+      }`}
+    >
+      {/* Card header */}
+      <div className="flex items-center justify-between px-5 py-4 border-b border-[#1e3a5f]">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
+            order.status === 'pending'
+              ? 'bg-[#38bdf8]/15 text-[#38bdf8]'
+              : order.status === 'accepted'
+              ? 'bg-emerald-500/15 text-emerald-400'
+              : 'bg-red-500/15 text-red-400'
+          }`}>
+            <Package className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-black text-white text-sm truncate">طلب #{order.id}</p>
+            <p className="text-[#475569] text-xs font-medium">
+              {formatDate(order.createdAt)} — {formatTime(order.createdAt)}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <StatusBadge status={order.status} />
+          <button
+            onClick={() => setExpanded(e => !e)}
+            className="w-7 h-7 rounded-lg bg-[#0a1628] flex items-center justify-center text-[#475569] hover:text-[#94a3b8] transition-colors"
+          >
+            {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeInOut' }}
+            style={{ overflow: 'hidden' }}
+          >
+            <div className="px-5 py-4 space-y-4">
+              {/* Customer info */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex items-start gap-2.5">
+                  <User className="w-4 h-4 text-[#38bdf8] mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-[#475569] text-[10px] font-bold uppercase tracking-wider">الاسم</p>
+                    <p className="text-white font-bold text-sm mt-0.5">{order.customerName || '—'}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <Phone className="w-4 h-4 text-[#38bdf8] mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-[#475569] text-[10px] font-bold uppercase tracking-wider">الهاتف</p>
+                    <p className="text-white font-bold text-sm mt-0.5 font-mono" dir="ltr">{order.phone}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-[#38bdf8] mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-[#475569] text-[10px] font-bold uppercase tracking-wider">العنوان</p>
+                    <p className="text-white font-bold text-sm mt-0.5 leading-snug">{order.address}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Items */}
+              <div className="rounded-xl bg-[#0a1628] border border-[#1e3a5f] overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-[#1e3a5f] flex items-center gap-2">
+                  <ShoppingBag className="w-3.5 h-3.5 text-[#38bdf8]" />
+                  <span className="text-xs font-black text-[#94a3b8] uppercase tracking-wide">الطلبات</span>
+                </div>
+                <div className="divide-y divide-[#1e3a5f]/60">
+                  {(order.items as OrderItem[]).map((item, i) => (
+                    <div key={i} className="flex items-center justify-between px-4 py-2.5 gap-3">
+                      <span className="text-white font-semibold text-sm flex-1 min-w-0 truncate">{item.name}</span>
+                      <span className="text-[#64748b] text-xs font-bold flex-shrink-0">× {item.qty}</span>
+                      <span className="text-[#38bdf8] font-black text-sm flex-shrink-0 font-mono">{item.price * item.qty} ج.م</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between px-4 py-3 bg-[#38bdf8]/5 border-t border-[#1e3a5f]">
+                  <span className="text-[#94a3b8] font-bold text-sm">الإجمالي</span>
+                  <span className="text-[#38bdf8] font-black text-lg">{order.total} ج.م</span>
+                </div>
+              </div>
+
+              {/* Action buttons — only for pending orders */}
+              {order.status === 'pending' && (
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => onAccept(order.id)}
+                    disabled={updating}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-black text-sm shadow-[0_4px_16px_rgba(16,185,129,0.35)] hover:shadow-[0_6px_22px_rgba(16,185,129,0.5)] hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none"
+                  >
+                    {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                    قبول الطلب
+                  </button>
+                  <button
+                    onClick={() => onReject(order.id)}
+                    disabled={updating}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-[#0a1628] border-2 border-red-500/40 text-red-400 font-black text-sm hover:bg-red-500/10 hover:border-red-500/70 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none"
+                  >
+                    {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
+                    رفض الطلب
+                  </button>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+// ─── New Order Modal ──────────────────────────────────────────────────────────
+function NewOrderModal({
+  order,
+  onAccept,
+  onReject,
+  onDismiss,
+  updating,
+}: {
+  order: AdminOrder;
+  onAccept: (id: number) => void;
+  onReject: (id: number) => void;
+  onDismiss: () => void;
+  updating: boolean;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      style={{ background: 'rgba(10,22,40,0.85)', backdropFilter: 'blur(6px)' }}
+    >
+      <motion.div
+        initial={{ scale: 0.88, y: 32, opacity: 0 }}
+        animate={{ scale: 1, y: 0, opacity: 1 }}
+        exit={{ scale: 0.92, y: 16, opacity: 0 }}
+        transition={{ type: 'spring', stiffness: 340, damping: 28 }}
+        className="w-full max-w-md bg-[#0f2040] rounded-3xl border-2 border-[#38bdf8]/60 shadow-[0_0_60px_rgba(56,189,248,0.3),0_24px_80px_rgba(0,0,0,0.7)] overflow-hidden"
+      >
+        {/* Animated top glow bar */}
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#38bdf8] via-[#34d399] to-[#38bdf8] animate-pulse" />
+
+        {/* Header */}
+        <div className="px-6 pt-6 pb-4 text-center border-b border-[#1e3a5f]">
+          <div className="relative inline-flex items-center justify-center mb-3">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#0369a1] to-[#38bdf8] flex items-center justify-center shadow-[0_8px_32px_rgba(56,189,248,0.4)]">
+              <Bell className="w-8 h-8 text-white" />
+            </div>
+            <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#34d399] border-2 border-[#0f2040] animate-bounce" />
+          </div>
+          <h2 className="text-xl font-black text-white">طلب جديد وارد! 🎉</h2>
+          <p className="text-[#38bdf8] text-sm font-semibold mt-1">طلب #{order.id} — {formatTime(order.createdAt)}</p>
+        </div>
+
+        {/* Order details */}
+        <div className="px-6 py-4 space-y-3">
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { icon: User,   label: 'الاسم',   value: order.customerName },
+              { icon: Phone,  label: 'الهاتف',  value: order.phone },
+              { icon: MapPin, label: 'العنوان', value: order.address },
+            ].map(({ icon: Icon, label, value }) => (
+              <div key={label} className="flex flex-col gap-1 p-3 rounded-xl bg-[#0a1628] border border-[#1e3a5f]">
+                <Icon className="w-3.5 h-3.5 text-[#38bdf8]" />
+                <p className="text-[#475569] text-[9px] font-bold uppercase tracking-wider">{label}</p>
+                <p className="text-white font-bold text-xs leading-snug break-all">{value}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Items list */}
+          <div className="rounded-xl bg-[#0a1628] border border-[#1e3a5f] overflow-hidden">
+            {(order.items as OrderItem[]).map((item, i) => (
+              <div key={i} className="flex items-center justify-between px-4 py-2 border-b border-[#1e3a5f]/60 last:border-0 gap-2">
+                <span className="text-white text-xs font-semibold flex-1 min-w-0 truncate">{item.name}</span>
+                <span className="text-[#64748b] text-xs flex-shrink-0">× {item.qty}</span>
+                <span className="text-[#38bdf8] font-black text-xs flex-shrink-0">{item.price * item.qty} ج.م</span>
+              </div>
+            ))}
+            <div className="flex items-center justify-between px-4 py-2.5 bg-[#38bdf8]/8">
+              <span className="text-[#94a3b8] font-bold text-sm">الإجمالي</span>
+              <span className="text-[#38bdf8] font-black text-base">{order.total} ج.م</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Action buttons */}
+        <div className="px-6 pb-6 flex gap-3">
+          <button
+            onClick={() => onAccept(order.id)}
+            disabled={updating}
+            className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-black text-base shadow-[0_6px_24px_rgba(16,185,129,0.45)] hover:shadow-[0_8px_32px_rgba(16,185,129,0.6)] hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none"
+          >
+            {updating ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
+            قبول
+          </button>
+          <button
+            onClick={() => onReject(order.id)}
+            disabled={updating}
+            className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-[#0a1628] border-2 border-red-500/50 text-red-400 font-black text-base hover:bg-red-500/10 hover:border-red-500 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none"
+          >
+            {updating ? <Loader2 className="w-5 h-5 animate-spin" /> : <X className="w-5 h-5" />}
+            رفض
+          </button>
+          <button
+            onClick={onDismiss}
+            className="w-12 flex items-center justify-center rounded-2xl bg-[#0a1628] border border-[#1e3a5f] text-[#475569] hover:text-[#94a3b8] transition-colors"
+            title="تأجيل"
+          >
+            <Clock className="w-4 h-4" />
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+// ─── Main Component ────────────────────────────────────────────────────────────
 export default function Admin() {
   // Auth
-  const [authed, setAuthed] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1');
-  const [pwInput, setPwInput]     = useState('');
-  const [showPw, setShowPw]       = useState(false);
+  const [authed, setAuthed]         = useState(() => sessionStorage.getItem(SESSION_KEY) === '1');
+  const [pwInput, setPwInput]       = useState('');
+  const [showPw, setShowPw]         = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loginShake, setLoginShake] = useState(false);
 
-  // Prices draft (item name → price being edited)
+  // Prices draft
   const [draft, setDraft] = useState<Record<string, number>>(buildDraftPrices);
   const [dirty, setDirty] = useState(false);
+
+  // Orders state
+  const [orders, setOrders]           = useState<AdminOrder[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [updatingId, setUpdatingId]   = useState<number | null>(null);
+  const lastMaxIdRef                  = useRef<number>(0);
+
+  // Notification modal
+  const [notifQueue, setNotifQueue]   = useState<AdminOrder[]>([]);
+  const [soundEnabled, setSoundEnabled] = useState(true);
 
   // Toasts
   const [toasts, setToasts] = useState<Toast[]>([]);
   let toastId = 0;
 
-  // Keep RTL on admin too
+  const addToast = useCallback((message: string, kind: ToastKind = 'success') => {
+    const id = ++toastId;
+    setToasts(prev => [...prev, { id, message, kind }]);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3500);
+  }, []);
+
+  // RTL
   useEffect(() => {
-    document.documentElement.dir = 'rtl';
+    document.documentElement.dir  = 'rtl';
     document.documentElement.lang = 'ar';
   }, []);
+
+  // ── Initial orders load + polling ────────────────────────────────────────
+  useEffect(() => {
+    if (!authed) return;
+
+    // Load all orders once on mount
+    setOrdersLoading(true);
+    adminFetch('/orders')
+      .then(data => {
+        const all: AdminOrder[] = data.orders ?? [];
+        setOrders(all);
+        if (all.length > 0) {
+          lastMaxIdRef.current = Math.max(...all.map(o => o.id));
+        }
+      })
+      .catch(() => addToast('تعذّر تحميل الطلبات', 'error'))
+      .finally(() => setOrdersLoading(false));
+
+    // Poll every 4 s for new orders
+    const interval = setInterval(async () => {
+      try {
+        const data = await adminFetch(`/orders/poll?since=${lastMaxIdRef.current}`);
+        const newOrders: AdminOrder[] = data.orders ?? [];
+        if (newOrders.length > 0) {
+          const maxId = Math.max(...newOrders.map(o => o.id));
+          lastMaxIdRef.current = maxId;
+
+          setOrders(prev => {
+            const existingIds = new Set(prev.map(o => o.id));
+            const fresh = newOrders.filter(o => !existingIds.has(o.id));
+            return fresh.length > 0 ? [...fresh, ...prev] : prev;
+          });
+
+          // Queue notifications for truly new orders
+          setNotifQueue(prev => [...prev, ...newOrders]);
+
+          if (soundEnabled) playChime();
+        }
+      } catch { /* silent — polling failures shouldn't interrupt the UI */ }
+    }, POLL_MS);
+
+    return () => clearInterval(interval);
+  }, [authed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Order status update ───────────────────────────────────────────────────
+  const updateStatus = useCallback(async (id: number, status: 'accepted' | 'rejected', fromModal = false) => {
+    setUpdatingId(id);
+    try {
+      await adminFetch(`/orders/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
+      addToast(
+        status === 'accepted' ? `✅ تم قبول طلب #${id}` : `❌ تم رفض طلب #${id}`,
+        status === 'accepted' ? 'success' : 'warning',
+      );
+      if (fromModal) {
+        setNotifQueue(prev => prev.filter(o => o.id !== id));
+      }
+    } catch {
+      addToast('حدث خطأ أثناء تحديث الطلب', 'error');
+    } finally {
+      setUpdatingId(null);
+    }
+  }, [addToast]);
+
+  const dismissModal = () => setNotifQueue(prev => prev.slice(1));
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   function handleLogin(e: React.FormEvent) {
@@ -84,29 +498,15 @@ export default function Admin() {
     setDirty(true);
   }
 
-  // ── Toast helper ──────────────────────────────────────────────────────────
-  const addToast = useCallback((message: string, kind: ToastKind = 'success') => {
-    const id = ++toastId;
-    setToasts(prev => [...prev, { id, message, kind }]);
-    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3500);
-  }, []);
-
-  // ── Save ──────────────────────────────────────────────────────────────────
   function handleSave() {
-    // Validate: no price can be 0
     const zero = Object.entries(draft).find(([, v]) => v === 0);
-    if (zero) {
-      addToast(`السعر لا يمكن أن يكون صفر: ${zero[0]}`, 'error');
-      return;
-    }
+    if (zero) { addToast(`السعر لا يمكن أن يكون صفر: ${zero[0]}`, 'error'); return; }
     savePriceOverrides(draft);
-    // Dispatch storage event so Home tab reacts in real-time (same-tab)
     window.dispatchEvent(new StorageEvent('storage', { key: PRICES_KEY }));
     setDirty(false);
     addToast('تم حفظ الأسعار بنجاح ✅', 'success');
   }
 
-  // ── Reset ─────────────────────────────────────────────────────────────────
   function handleReset() {
     resetPriceOverrides();
     window.dispatchEvent(new StorageEvent('storage', { key: PRICES_KEY }));
@@ -115,8 +515,15 @@ export default function Admin() {
     addToast('تم استعادة الأسعار الأصلية', 'warning');
   }
 
+  // ── Derived ───────────────────────────────────────────────────────────────
+  const overrides    = loadPriceOverrides();
+  const hasOverrides = Object.keys(overrides).length > 0;
+  const pendingOrders   = orders.filter(o => o.status === 'pending');
+  const processedOrders = orders.filter(o => o.status !== 'pending');
+  const activeNotif     = notifQueue[0] ?? null;
+
   // ─────────────────────────────────────────────────────────────────────────
-  // RENDER: Login screen
+  // LOGIN SCREEN
   // ─────────────────────────────────────────────────────────────────────────
   if (!authed) {
     return (
@@ -127,17 +534,15 @@ export default function Admin() {
           className="w-full max-w-md"
         >
           <div className="bg-[#0f2040] border border-[#1e3a5f] rounded-3xl p-8 shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
-            {/* Logo */}
             <div className="text-center mb-8">
               <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-[#0369a1] to-[#38bdf8] shadow-[0_8px_32px_rgba(56,189,248,0.3)] mb-4">
                 <Coffee className="w-10 h-10 text-white" />
               </div>
-              <h1 className="text-2xl font-black text-white">Kamb Cafe</h1>
+              <h1 className="text-2xl font-black text-white">KAMB Cafe</h1>
               <p className="text-[#38bdf8] font-semibold text-sm mt-1 tracking-wide">لوحة تحكم الإدارة</p>
             </div>
 
             <form onSubmit={handleLogin} className="space-y-5">
-              {/* Password */}
               <div className="space-y-2">
                 <label className="block text-sm font-bold text-[#94a3b8]">كلمة المرور</label>
                 <div className="relative">
@@ -149,42 +554,25 @@ export default function Admin() {
                     autoFocus
                     className="w-full px-4 py-4 pr-12 rounded-2xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPw(s => !s)}
-                    className="absolute top-1/2 -translate-y-1/2 right-4 text-[#475569] hover:text-[#38bdf8] transition-colors"
-                    tabIndex={-1}
-                  >
+                  <button type="button" onClick={() => setShowPw(s => !s)} className="absolute top-1/2 -translate-y-1/2 right-4 text-[#475569] hover:text-[#38bdf8] transition-colors" tabIndex={-1}>
                     {showPw ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
                 <AnimatePresence>
                   {loginError && (
-                    <motion.p
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      className="flex items-center gap-2 text-red-400 text-sm font-semibold"
-                    >
-                      <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-                      {loginError}
+                    <motion.p initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-2 text-red-400 text-sm font-semibold">
+                      <AlertTriangle className="w-4 h-4 flex-shrink-0" />{loginError}
                     </motion.p>
                   )}
                 </AnimatePresence>
               </div>
 
-              <button
-                type="submit"
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#0369a1] to-[#38bdf8] text-white font-black text-lg shadow-[0_6px_24px_rgba(56,189,248,0.3)] hover:shadow-[0_8px_32px_rgba(56,189,248,0.45)] hover:-translate-y-0.5 active:scale-95 transition-all duration-200 flex items-center justify-center gap-2"
-              >
-                <Lock className="w-5 h-5" />
-                دخول
+              <button type="submit" className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#0369a1] to-[#38bdf8] text-white font-black text-lg shadow-[0_6px_24px_rgba(56,189,248,0.3)] hover:shadow-[0_8px_32px_rgba(56,189,248,0.45)] hover:-translate-y-0.5 active:scale-95 transition-all duration-200 flex items-center justify-center gap-2">
+                <Lock className="w-5 h-5" />دخول
               </button>
             </form>
 
-            <p className="text-center text-[#334155] text-xs mt-6 font-medium">
-              هذه الصفحة مخصصة للإدارة فقط
-            </p>
+            <p className="text-center text-[#334155] text-xs mt-6 font-medium">هذه الصفحة مخصصة للإدارة فقط</p>
           </div>
         </motion.div>
       </div>
@@ -192,13 +580,24 @@ export default function Admin() {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // RENDER: Admin dashboard
+  // ADMIN DASHBOARD
   // ─────────────────────────────────────────────────────────────────────────
-  const overrides = loadPriceOverrides();
-  const hasOverrides = Object.keys(overrides).length > 0;
-
   return (
     <div className="min-h-screen bg-[#0a1628] text-white">
+
+      {/* ── New Order Modal ── */}
+      <AnimatePresence>
+        {activeNotif && (
+          <NewOrderModal
+            key={activeNotif.id}
+            order={activeNotif}
+            updating={updatingId === activeNotif.id}
+            onAccept={id => updateStatus(id, 'accepted', true)}
+            onReject={id => updateStatus(id, 'rejected', true)}
+            onDismiss={dismissModal}
+          />
+        )}
+      </AnimatePresence>
 
       {/* ── Top bar ── */}
       <header className="sticky top-0 z-30 bg-[#0f2040]/95 backdrop-blur-md border-b border-[#1e3a5f] shadow-[0_4px_24px_rgba(0,0,0,0.4)]">
@@ -208,15 +607,36 @@ export default function Admin() {
               <Coffee className="w-5 h-5 text-white" />
             </div>
             <div>
-              <p className="font-black text-white leading-none text-sm">Kamb Cafe</p>
-              <p className="text-[#38bdf8] text-xs font-semibold leading-none mt-0.5">لوحة تحكم الأسعار</p>
+              <p className="font-black text-white leading-none text-sm">KAMB Cafe</p>
+              <p className="text-[#38bdf8] text-xs font-semibold leading-none mt-0.5">لوحة تحكم الإدارة</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {/* Sound toggle */}
+            <button
+              onClick={() => setSoundEnabled(s => !s)}
+              title={soundEnabled ? 'كتم الصوت' : 'تفعيل الصوت'}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-all ${
+                soundEnabled
+                  ? 'bg-[#38bdf8]/10 border-[#38bdf8]/40 text-[#38bdf8] hover:bg-[#38bdf8]/20'
+                  : 'bg-[#0a1628] border-[#1e3a5f] text-[#475569] hover:border-[#334155]'
+              }`}
+            >
+              {soundEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{soundEnabled ? 'الصوت مفعّل' : 'الصوت مكتوم'}</span>
+            </button>
+
+            {/* Pending badge */}
+            {pendingOrders.length > 0 && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-bold animate-pulse">
+                <Bell className="w-3.5 h-3.5" />
+                {pendingOrders.length} طلب قيد الانتظار
+              </div>
+            )}
+
             <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0a1628] border border-[#1e3a5f] text-[#34d399] text-xs font-bold">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              مسجّل دخول
+              <ShieldCheck className="w-3.5 h-3.5" />مسجّل دخول
             </div>
             <button
               onClick={handleLogout}
@@ -230,194 +650,199 @@ export default function Admin() {
       </header>
 
       {/* ── Page body ── */}
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-10">
 
-        {/* Page title + action buttons */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white">إدارة أسعار المنيو</h1>
-            <p className="text-[#64748b] text-sm font-medium mt-1">
-              عدّل الأسعار ثم اضغط «حفظ التغييرات» — ستظهر فوراً على الموقع.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {hasOverrides && (
-              <button
-                onClick={handleReset}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f2040] border border-[#1e3a5f] text-[#94a3b8] text-sm font-bold hover:border-amber-500 hover:text-amber-400 transition-all active:scale-95"
-              >
-                <RotateCcw className="w-4 h-4" />
-                استعادة الأصلية
-              </button>
-            )}
-            <button
-              onClick={handleSave}
-              disabled={!dirty}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black shadow-lg transition-all duration-200 active:scale-95 ${
-                dirty
-                  ? 'bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white hover:shadow-[0_6px_20px_rgba(56,189,248,0.4)] hover:-translate-y-0.5'
-                  : 'bg-[#1e3a5f] text-[#334155] cursor-not-allowed'
-              }`}
-            >
-              <Save className="w-4 h-4" />
-              حفظ التغييرات
-            </button>
-          </div>
-        </div>
-
-        {/* Status banner */}
-        <AnimatePresence>
-          {dirty && (
-            <motion.div
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="flex items-center gap-3 px-5 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-sm font-semibold"
-            >
-              <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-              يوجد تغييرات غير محفوظة — اضغط «حفظ التغييرات» لتطبيقها.
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Menu category tables */}
-        {Object.entries(DEFAULT_MENU).map(([category, items]) => (
-          <motion.div
-            key={category}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-[#0f2040] border border-[#1e3a5f] rounded-3xl overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
-          >
-            {/* Category header */}
-            <div className="flex items-center gap-3 px-6 py-4 bg-gradient-to-l from-[#0a1628] to-[#0f2040] border-b border-[#1e3a5f]">
-              <div className="w-2 h-6 rounded-full bg-gradient-to-b from-[#38bdf8] to-[#0369a1]" />
-              <h2 className="text-lg font-black text-white">{category}</h2>
-              <span className="mr-auto text-xs font-bold text-[#334155] bg-[#0a1628] px-2.5 py-1 rounded-full border border-[#1e3a5f]">
-                {items.length} عناصر
-              </span>
+        {/* ══ ORDERS SECTION ══ */}
+        <section>
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-3">
+                <span className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-[#0369a1] to-[#38bdf8] shadow-[0_4px_16px_rgba(56,189,248,0.3)]">
+                  <Package className="w-5 h-5 text-white" />
+                </span>
+                الطلبات الواردة
+              </h1>
+              <p className="text-[#64748b] text-sm font-medium mt-1">
+                يتجدد تلقائياً كل {POLL_MS / 1000} ثوانٍ — الطلبات الجديدة تظهر بإشعار وصوت تنبيه
+              </p>
             </div>
+            <div className="flex items-center gap-2 text-xs font-bold text-[#334155]">
+              <span className="w-2 h-2 rounded-full bg-[#34d399] animate-pulse" />
+              مباشر
+            </div>
+          </div>
 
-            {/* Items table */}
-            <div className="divide-y divide-[#1e3a5f]/60">
-              {/* Table head */}
-              <div className="hidden sm:grid grid-cols-[1fr_140px_140px] gap-4 px-6 py-3 text-xs font-black text-[#475569] uppercase tracking-wider">
-                <span>اسم المنتج</span>
-                <span className="text-center">السعر الأصلي</span>
-                <span className="text-center">السعر الجديد</span>
+          {ordersLoading ? (
+            <div className="flex items-center justify-center py-16 gap-3 text-[#475569]">
+              <Loader2 className="w-6 h-6 animate-spin text-[#38bdf8]" />
+              <span className="font-semibold">جاري تحميل الطلبات…</span>
+            </div>
+          ) : orders.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center gap-4">
+              <div className="w-16 h-16 rounded-2xl bg-[#0f2040] border border-[#1e3a5f] flex items-center justify-center">
+                <ShoppingBag className="w-7 h-7 text-[#334155]" />
               </div>
-
-              {items.map((item) => {
-                const defaultPrice  = item.price;
-                const currentDraft  = draft[item.name] ?? defaultPrice;
-                const savedOverride = overrides[item.name];
-                const isModified    = savedOverride !== undefined && savedOverride !== defaultPrice;
-                const isDraftChanged = currentDraft !== defaultPrice;
-
-                return (
-                  <div
-                    key={item.name}
-                    className={`grid sm:grid-cols-[1fr_140px_140px] gap-3 sm:gap-4 items-center px-6 py-4 transition-colors ${
-                      isDraftChanged ? 'bg-[#38bdf8]/5' : 'hover:bg-[#0a1628]/50'
-                    }`}
-                  >
-                    {/* Name */}
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 flex-shrink-0 rounded-xl bg-gradient-to-br from-[#0a1628] to-[#0f2040] border border-[#1e3a5f] flex items-center justify-center text-base">
-                        ☕
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-bold text-white text-sm truncate">{item.name}</p>
-                        {isModified && (
-                          <span className="text-[10px] font-bold text-[#38bdf8] bg-[#38bdf8]/10 px-1.5 py-0.5 rounded-md">
-                            معدّل
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Default price (read-only) */}
-                    <div className="flex sm:flex-col items-center sm:items-center gap-1 sm:gap-0">
-                      <span className="sm:hidden text-xs font-bold text-[#475569]">الأصلي:</span>
-                      <span className="text-[#334155] font-mono text-sm font-semibold line-through decoration-[#475569]">
-                        {defaultPrice} ج.م
-                      </span>
-                    </div>
-
-                    {/* Editable price */}
-                    <div className="flex sm:flex-col items-center sm:items-center gap-2 sm:gap-1.5">
-                      <span className="sm:hidden text-xs font-bold text-[#475569]">الجديد:</span>
-                      <div className="relative w-full sm:w-28">
-                        <input
-                          type="number"
-                          min={1}
-                          max={9999}
-                          value={currentDraft}
-                          onChange={e => handlePriceChange(item.name, e.target.value)}
-                          className={`w-full px-3 py-2.5 pr-9 rounded-xl text-center font-black text-sm transition-all focus:outline-none
-                            ${isDraftChanged
-                              ? 'bg-[#38bdf8]/10 border-2 border-[#38bdf8] text-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.15)]'
-                              : 'bg-[#0a1628] border-2 border-[#1e3a5f] text-white focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.1)]'
-                            }`}
-                        />
-                        <span className="absolute top-1/2 -translate-y-1/2 left-2.5 text-[10px] font-bold text-[#475569] pointer-events-none">
-                          ج.م
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              <p className="text-[#475569] font-semibold">لا توجد طلبات بعد</p>
+              <p className="text-[#334155] text-sm">ستظهر الطلبات الجديدة هنا فور وصولها</p>
             </div>
-          </motion.div>
-        ))}
+          ) : (
+            <div className="space-y-6">
+              {/* Pending orders */}
+              {pendingOrders.length > 0 && (
+                <div className="space-y-3">
+                  <h2 className="flex items-center gap-2 text-sm font-black text-amber-400 uppercase tracking-wider">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                    قيد الانتظار ({pendingOrders.length})
+                  </h2>
+                  <AnimatePresence>
+                    {pendingOrders.map(order => (
+                      <OrderCard
+                        key={order.id}
+                        order={order}
+                        updating={updatingId === order.id}
+                        onAccept={id => updateStatus(id, 'accepted')}
+                        onReject={id => updateStatus(id, 'rejected')}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </div>
+              )}
 
-        {/* Bottom save bar */}
-        <div className="sticky bottom-4 left-0 right-0 z-20">
+              {/* Processed orders */}
+              {processedOrders.length > 0 && (
+                <div className="space-y-3">
+                  <h2 className="flex items-center gap-2 text-sm font-black text-[#475569] uppercase tracking-wider">
+                    <span className="w-2 h-2 rounded-full bg-[#334155]" />
+                    المعالجة ({processedOrders.length})
+                  </h2>
+                  <AnimatePresence>
+                    {processedOrders.map(order => (
+                      <OrderCard
+                        key={order.id}
+                        order={order}
+                        updating={updatingId === order.id}
+                        onAccept={id => updateStatus(id, 'accepted')}
+                        onReject={id => updateStatus(id, 'rejected')}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        <div className="border-t-2 border-[#1e3a5f]" />
+
+        {/* ══ PRICES SECTION ══ */}
+        <section>
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black text-white">إدارة أسعار المنيو</h1>
+              <p className="text-[#64748b] text-sm font-medium mt-1">
+                عدّل الأسعار ثم اضغط «حفظ التغييرات» — ستظهر فوراً على الموقع.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {hasOverrides && (
+                <button onClick={handleReset} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f2040] border border-[#1e3a5f] text-[#94a3b8] text-sm font-bold hover:border-amber-500 hover:text-amber-400 transition-all active:scale-95">
+                  <RotateCcw className="w-4 h-4" />استعادة الأصلية
+                </button>
+              )}
+              <button
+                onClick={handleSave}
+                disabled={!dirty}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black shadow-lg transition-all duration-200 active:scale-95 ${
+                  dirty
+                    ? 'bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white hover:shadow-[0_6px_20px_rgba(56,189,248,0.4)] hover:-translate-y-0.5'
+                    : 'bg-[#1e3a5f] text-[#334155] cursor-not-allowed'
+                }`}
+              >
+                <Save className="w-4 h-4" />حفظ التغييرات
+              </button>
+            </div>
+          </div>
+
           <AnimatePresence>
             {dirty && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 20 }}
-                className="bg-[#0f2040]/95 backdrop-blur-lg border border-[#1e3a5f] rounded-2xl px-5 py-4 shadow-[0_8px_40px_rgba(0,0,0,0.5)] flex items-center justify-between gap-4"
-              >
-                <p className="text-[#94a3b8] text-sm font-semibold">
-                  يوجد تغييرات غير محفوظة
-                </p>
-                <button
-                  onClick={handleSave}
-                  className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-black text-sm shadow-[0_4px_20px_rgba(56,189,248,0.4)] hover:-translate-y-0.5 hover:shadow-[0_6px_28px_rgba(56,189,248,0.5)] active:scale-95 transition-all duration-200"
-                >
-                  <Save className="w-4 h-4" />
-                  حفظ التغييرات الآن
-                </button>
+              <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="flex items-center gap-3 px-5 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-sm font-semibold mb-6">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0" />يوجد تغييرات غير محفوظة — اضغط «حفظ التغييرات» لتطبيقها.
               </motion.div>
             )}
           </AnimatePresence>
-        </div>
 
-        {/* Footer hint */}
-        <p className="text-center text-[#1e3a5f] text-xs pb-4">
-          الأسعار المحفوظة تظهر فوراً على صفحة المنيو الرئيسية في نفس المتصفح.
-        </p>
+          {Object.entries(DEFAULT_MENU).map(([category, items]) => (
+            <motion.div key={category} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-[#0f2040] border border-[#1e3a5f] rounded-3xl overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.3)] mb-6">
+              <div className="flex items-center gap-3 px-6 py-4 bg-gradient-to-l from-[#0a1628] to-[#0f2040] border-b border-[#1e3a5f]">
+                <div className="w-2 h-6 rounded-full bg-gradient-to-b from-[#38bdf8] to-[#0369a1]" />
+                <h2 className="text-lg font-black text-white">{category}</h2>
+                <span className="mr-auto text-xs font-bold text-[#334155] bg-[#0a1628] px-2.5 py-1 rounded-full border border-[#1e3a5f]">{items.length} عناصر</span>
+              </div>
+              <div className="divide-y divide-[#1e3a5f]/60">
+                <div className="hidden sm:grid grid-cols-[1fr_140px_140px] gap-4 px-6 py-3 text-xs font-black text-[#475569] uppercase tracking-wider">
+                  <span>اسم المنتج</span><span className="text-center">السعر الأصلي</span><span className="text-center">السعر الجديد</span>
+                </div>
+                {items.map((item) => {
+                  const defaultPrice   = item.price;
+                  const currentDraft   = draft[item.name] ?? defaultPrice;
+                  const savedOverride  = overrides[item.name];
+                  const isModified     = savedOverride !== undefined && savedOverride !== defaultPrice;
+                  const isDraftChanged = currentDraft !== defaultPrice;
+                  return (
+                    <div key={item.name} className={`grid sm:grid-cols-[1fr_140px_140px] gap-3 sm:gap-4 items-center px-6 py-4 transition-colors ${isDraftChanged ? 'bg-[#38bdf8]/5' : 'hover:bg-[#0a1628]/50'}`}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 flex-shrink-0 rounded-xl bg-gradient-to-br from-[#0a1628] to-[#0f2040] border border-[#1e3a5f] flex items-center justify-center text-base">☕</div>
+                        <div className="min-w-0">
+                          <p className="font-bold text-white text-sm truncate">{item.name}</p>
+                          {isModified && <span className="text-[10px] font-bold text-[#38bdf8] bg-[#38bdf8]/10 px-1.5 py-0.5 rounded-md">معدّل</span>}
+                        </div>
+                      </div>
+                      <div className="flex sm:flex-col items-center sm:items-center gap-1 sm:gap-0">
+                        <span className="sm:hidden text-xs font-bold text-[#475569]">الأصلي:</span>
+                        <span className="text-[#334155] font-mono text-sm font-semibold line-through decoration-[#475569]">{defaultPrice} ج.م</span>
+                      </div>
+                      <div className="flex sm:flex-col items-center sm:items-center gap-2 sm:gap-1.5">
+                        <span className="sm:hidden text-xs font-bold text-[#475569]">الجديد:</span>
+                        <div className="relative w-full sm:w-28">
+                          <input
+                            type="number" min={1} max={9999}
+                            value={currentDraft}
+                            onChange={e => handlePriceChange(item.name, e.target.value)}
+                            className={`w-full px-3 py-2.5 pr-9 rounded-xl text-center font-black text-sm transition-all focus:outline-none ${isDraftChanged ? 'bg-[#38bdf8]/10 border-2 border-[#38bdf8] text-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.15)]' : 'bg-[#0a1628] border-2 border-[#1e3a5f] text-white focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.1)]'}`}
+                          />
+                          <span className="absolute top-1/2 -translate-y-1/2 left-2.5 text-[10px] font-bold text-[#475569] pointer-events-none">ج.م</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          ))}
+
+          {/* Bottom save bar */}
+          <div className="sticky bottom-4 z-20">
+            <AnimatePresence>
+              {dirty && (
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="bg-[#0f2040]/95 backdrop-blur-lg border border-[#1e3a5f] rounded-2xl px-5 py-4 shadow-[0_8px_40px_rgba(0,0,0,0.5)] flex items-center justify-between gap-4">
+                  <p className="text-[#94a3b8] text-sm font-semibold">يوجد تغييرات غير محفوظة</p>
+                  <button onClick={handleSave} className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-black text-sm shadow-[0_4px_20px_rgba(56,189,248,0.4)] hover:-translate-y-0.5 hover:shadow-[0_6px_28px_rgba(56,189,248,0.5)] active:scale-95 transition-all duration-200">
+                    <Save className="w-4 h-4" />حفظ التغييرات الآن
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <p className="text-center text-[#1e3a5f] text-xs pb-4 mt-4">الأسعار المحفوظة تظهر فوراً على صفحة المنيو الرئيسية في نفس المتصفح.</p>
+        </section>
       </main>
 
       {/* ── Toast stack ── */}
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col-reverse gap-2 w-full max-w-sm px-4 pointer-events-none">
         <AnimatePresence>
           {toasts.map(t => (
-            <motion.div
-              key={t.id}
-              initial={{ opacity: 0, y: 16, scale: 0.92 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 16, scale: 0.92 }}
-              className={`flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl font-bold text-sm text-white ${
-                t.kind === 'success' ? 'bg-[#10b981]' :
-                t.kind === 'error'   ? 'bg-red-500'   :
-                                       'bg-amber-500'
-              }`}
-            >
+            <motion.div key={t.id} initial={{ opacity: 0, y: 16, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.92 }} className={`flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl font-bold text-sm text-white ${t.kind === 'success' ? 'bg-[#10b981]' : t.kind === 'error' ? 'bg-red-500' : 'bg-amber-500'}`}>
               {t.kind === 'success' && <CheckCircle2 className="w-5 h-5 flex-shrink-0" />}
               {t.kind === 'error'   && <AlertTriangle className="w-5 h-5 flex-shrink-0" />}
               {t.kind === 'warning' && <RotateCcw     className="w-5 h-5 flex-shrink-0" />}
