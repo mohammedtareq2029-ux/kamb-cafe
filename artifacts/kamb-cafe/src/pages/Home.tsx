@@ -262,11 +262,10 @@ export default function Home() {
             {/* Language switcher — always visible */}
             <button
               onClick={toggleLang}
-              className="flex items-center gap-1 px-3 sm:px-4 py-2 rounded-full font-black text-sm sm:text-base border-2 border-[#f97316] bg-[#fff7ed] text-[#c2410c] hover:bg-[#f97316] hover:text-white transition-all active:scale-95 shadow-sm hover:shadow-[0_4px_14px_rgba(249,115,22,0.35)] whitespace-nowrap"
+              className="flex items-center justify-center w-14 py-2 rounded-full font-black text-sm tracking-wide border-2 border-[#f97316] bg-[#fff7ed] text-[#c2410c] hover:bg-[#f97316] hover:text-white transition-all active:scale-95 shadow-sm hover:shadow-[0_4px_14px_rgba(249,115,22,0.35)]"
               aria-label="Switch language"
             >
-              <span className="text-base leading-none">{isEn ? '🌐' : '🌐'}</span>
-              <span>{isEn ? 'العربية' : 'English'}</span>
+              {isEn ? 'AR' : 'EN'}
             </button>
 
             {/* Auth button */}
