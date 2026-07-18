@@ -185,3 +185,63 @@
     transform: translateY(-5px);
   }
 }
+/* 1. إجبار التطبيق بالكامل على استخدام مظهر مريح وفاتح */
+:root {
+    color-scheme: light !important;
+}
+
+/* 2. ضبط خلفيات ونصوص حقول الإدخال والكروت بتباين قوي جداً */
+input, 
+textarea, 
+select {
+    background-color: #ffffff !important;
+    color: #1a1a1a !important;
+    border: 1px solid #cccccc !important;
+}
+
+/* ضبط النصوص داخل الحقول عند الكتابة أو التركيز */
+input:focus, 
+textarea:focus {
+    background-color: #ffffff !important;
+    color: #1a1a1a !important;
+    outline: 2px solid #00d2ff !important; /* لون البراند الأزرق الصيفي */
+}
+
+/* ضبط لون النص المساعد (Placeholder) عشان ميبقاش باهت */
+input::placeholder, 
+textarea::placeholder {
+    color: #666666 !important;
+    opacity: 1 !important;
+}
+
+/* تثبيت خلفيات الكروت والعناصر الأساسية */
+.card, 
+.menu-item, 
+.admin-panel,
+fieldset {
+    background-color: #ffffff !important;
+    color: #1a1a1a !important;
+}
+
+/* 3. منع المتصفح تماماً من إجبار الـ Dark Mode أو عكس الألوان تلقائياً */
+@media (prefers-color-scheme: dark) {
+    body, 
+    html, 
+    input, 
+    textarea, 
+    select, 
+    button, 
+    .card, 
+    .menu-item {
+        background-color: inherit; /* منع المتصفح من فرض خلفية سوداء */
+        color: inherit;            /* منع المتصفح من فرض نصوص بيضاء باهتة */
+    }
+
+    /* إعادة تأكيد الألوان الفاتحة الحادة حتى لو الجهاز قلب داكن */
+    input, 
+    textarea, 
+    select {
+        background-color: #ffffff !important;
+        color: #1a1a1a !important;
+    }
+  }

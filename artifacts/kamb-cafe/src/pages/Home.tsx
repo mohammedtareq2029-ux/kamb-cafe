@@ -24,7 +24,7 @@ export interface DbProduct {
 }
 
 const FILTER_BUTTONS = [
-  { labelAr: 'الكل',                  labelEn: 'All',               key: 'الكل' },
+  { labelAr: 'الكل',                labelEn: 'All',               key: 'الكل' },
   { labelAr: 'مشروبات ساخنة',         labelEn: 'Hot Drinks',        key: 'مشروبات ساخنة' },
   { labelAr: 'مشروبات باردة وماتشا',  labelEn: 'Cold & Matcha',     key: 'مشروبات باردة وماتشا' },
   { labelAr: 'حلويات وخفايف',         labelEn: 'Sweets & Snacks',   key: 'حلويات وخفايف' },
@@ -84,18 +84,24 @@ export default function Home() {
   }, []);
 
   // Live cafe settings — fetched from DB
+  // استبدل القديم بده:
   const [settings, setSettings] = useState({
-    phone:        '',
-    address:      'مصر الجديدة، النزهة',
-    locationUrl:  '',
+    phone: '',
+    address: 'مصر الجديدة، النزهة',
+    locationUrl: '',
     instagramUrl: '',
-    facebookUrl:  '',
+    facebookUrl: '',
   });
   useEffect(() => {
-    fetch('/api/settings')
-      .then(r => r.json())
-      .then(d => { if (d.settings) setSettings(d.settings); })
-      .catch(() => {});
+    const fetchSettings = () =>
+      fetch(`/api/settings?t=${Date.now()}`) // كسر الكاش
+        .then(r => r.json())
+        .then(d => { if (d.settings) setSettings(d.settings); })
+        .catch(() => {});
+
+    fetchSettings();
+    const iv = setInterval(fetchSettings, 20_000); // تحديث دوري
+    return () => clearInterval(iv);
   }, []);
 
   // Scroll-driven header
@@ -223,15 +229,7 @@ export default function Home() {
           {/* ── Right action group ── */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
 
-            {/* Admin link */}
-            <a
-              href="/admin"
-              className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border border-[#bae6fd] text-[#0369a1] text-sm font-bold hover:bg-[#e0f2fe] hover:border-[#0369a1] transition-all active:scale-95 whitespace-nowrap"
-              title="لوحة الإدارة"
-            >
-              <ShieldCheck className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden sm:inline">الإدارة</span>
-            </a>
+            {/* تم حذف زرار الإدارة من هنا بنجاح لعدم رؤيته من قبل الزبائن */}
 
             {/* Auth button */}
             {user ? (
@@ -426,7 +424,7 @@ export default function Home() {
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                     />
                   )}
-                  {btn.label}
+                  {btn.labelAr}
                 </motion.button>
               );
             })}
@@ -650,7 +648,7 @@ export default function Home() {
 
       {/* ═══════════════════════════════════════════════════════════════════════
           FLOATING CART BUTTON (mobile + desktop)
-      ═══════════════════════════════════════════════════════════════════════ */}
+       ═══════════════════════════════════════════════════════════════════════ */}
       <AnimatePresence>
         {cartCount > 0 && (
           <motion.button
@@ -679,7 +677,7 @@ export default function Home() {
 
       {/* ═══════════════════════════════════════════════════════════════════════
           CART DRAWER — slides in from the right (RTL start)
-      ═══════════════════════════════════════════════════════════════════════ */}
+       ═══════════════════════════════════════════════════════════════════════ */}
       <AnimatePresence>
         {cartOpen && (
           <>
@@ -821,7 +819,7 @@ export default function Home() {
                           onClick={clearCart}
                           className="w-full py-2.5 rounded-xl text-[#94a3b8] text-sm font-semibold hover:text-red-400 hover:bg-red-50 transition-colors"
                         >
-                          مسح السلة
+                          معاينة السلة
                         </button>
                       </div>
                     )}
@@ -965,7 +963,7 @@ export default function Home() {
                       <h3 className="text-2xl font-black text-[#0c2d4a]">تم استلام طلبك! 🎉</h3>
                       <p className="text-[#0369a1] font-semibold leading-relaxed">
                         شكراً لطلبك من كامب كافيه.<br />
-                        هنتواصل معاك قريباً لتأكيد التوصيل.
+                        هنتواصل معك قريباً لتأكيد التوصيل.
                       </p>
                     </div>
 
@@ -990,14 +988,14 @@ export default function Home() {
 
       {/* ═══════════════════════════════════════════════════════════════════════
           AUTH MODAL
-      ═══════════════════════════════════════════════════════════════════════ */}
+       ═══════════════════════════════════════════════════════════════════════ */}
       <AnimatePresence>
         {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
       </AnimatePresence>
 
       {/* ═══════════════════════════════════════════════════════════════════════
           ORDER HISTORY DRAWER
-      ═══════════════════════════════════════════════════════════════════════ */}
+       ═══════════════════════════════════════════════════════════════════════ */}
       <AnimatePresence>
         {historyOpen && <OrderHistory onClose={() => setHistoryOpen(false)} />}
       </AnimatePresence>
