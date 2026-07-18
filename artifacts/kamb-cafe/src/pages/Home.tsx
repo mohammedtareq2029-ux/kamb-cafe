@@ -1,4 +1,4 @@
-import { useRef, useState, useMemo, useEffect } from 'react';
+import { useRef, useState, useMemo, useEffect, useCallback } from 'react';
 import { motion, useScroll, useTransform, useSpring, AnimatePresence } from 'framer-motion';
 import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, History, AlertCircle } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
@@ -87,22 +87,22 @@ export default function Home() {
   const [dbProducts, setDbProducts] = useState<DbProduct[]>([]);
   const [menuLoading, setMenuLoading] = useState(true);
 
-  const fetchMenu = () =>
+  const fetchMenu = useCallback(() => {
     fetch(`/api/menu?t=${Date.now()}`)
       .then(r => r.json())
       .then(d => { if (d.products) setDbProducts(d.products); })
       .catch(() => {})
       .finally(() => setMenuLoading(false));
+  }, []); // setters are stable — no deps needed
 
   useEffect(() => {
     fetchMenu();
-    // Refresh every 60 s so stock changes appear quickly
+    // Refresh every 60 s so stock changes appear without a hard reload
     const iv = setInterval(fetchMenu, 60_000);
     return () => clearInterval(iv);
-  }, []);
+  }, [fetchMenu]);
 
-  // Live cafe settings — fetched from DB
-  // استبدل القديم بده:
+  // Live cafe settings — fetched from DB, polled every 60 s
   const [settings, setSettings] = useState({
     phone: '',
     phone2: '',
@@ -111,17 +111,19 @@ export default function Home() {
     instagramUrl: '',
     facebookUrl: '',
   });
-  useEffect(() => {
-    const fetchSettings = () =>
-      fetch(`/api/settings?t=${Date.now()}`) // كسر الكاش
-        .then(r => r.json())
-        .then(d => { if (d.settings) setSettings(d.settings); })
-        .catch(() => {});
 
-    fetchSettings();
-    const iv = setInterval(fetchSettings, 20_000); // تحديث دوري
-    return () => clearInterval(iv);
+  const fetchSettings = useCallback(() => {
+    fetch('/api/settings')
+      .then(r => r.json())
+      .then(d => { if (d.settings) setSettings(d.settings); })
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    fetchSettings();
+    const iv = setInterval(fetchSettings, 60_000); // align with menu poll cadence
+    return () => clearInterval(iv);
+  }, [fetchSettings]);
 
   // Scroll-driven header
   const { scrollY } = useScroll();
@@ -130,14 +132,14 @@ export default function Home() {
   const headerBg     = useTransform(scrollY, [0, 100], ['rgba(240,249,255,0)', 'rgba(240,249,255,0.97)']);
   const headerShadow = useTransform(scrollY, [0, 100], ['0 0 0 rgba(0,0,0,0)', '0 4px 24px rgba(12,45,74,0.08)']);
 
-  const scrollToSection = (id: string) =>
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  const scrollToSection = useCallback((id: string) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), []);
 
   // ── Cart helpers ─────────────────────────────────────────────────────────
   const cartCount = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
   const cartTotal = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
 
-  function addToCart(product: DbProduct) {
+  const addToCart = useCallback((product: DbProduct) => {
     if (!product.inStock) return;
     setCart(prev => {
       const exists = prev.find(c => c.name === product.nameAr);
@@ -146,34 +148,34 @@ export default function Home() {
     });
     setJustAdded(product.nameAr);
     setTimeout(() => setJustAdded(null), 900);
-  }
+  }, []);
 
-  function updateQty(name: string, delta: number) {
+  const updateQty = useCallback((name: string, delta: number) => {
     setCart(prev =>
       prev
         .map(c => c.name === name ? { ...c, qty: c.qty + delta } : c)
         .filter(c => c.qty > 0)
     );
-  }
+  }, []);
 
-  function removeFromCart(name: string) {
+  const removeFromCart = useCallback((name: string) => {
     setCart(prev => prev.filter(c => c.name !== name));
-  }
+  }, []);
 
   // Persist cart to localStorage whenever it changes
   useEffect(() => {
     try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* private browsing */ }
   }, [cart]);
 
-  function clearCart() {
+  const clearCart = useCallback(() => {
     setCart([]);
     try { localStorage.removeItem(CART_KEY); } catch { /* private browsing */ }
-  }
+  }, []);
 
-  function openCart() {
+  const openCart = useCallback(() => {
     setCheckoutStep('cart');
     setCartOpen(true);
-  }
+  }, []);
 
   // ── Form validation & submit ─────────────────────────────────────────────
   const [submitting, setSubmitting] = useState(false);
@@ -220,13 +222,16 @@ export default function Home() {
     }
   }
 
-  function closeCart() {
+  const closeCart = useCallback(() => {
     setCartOpen(false);
-    // Reset back to cart view after animation out
     setTimeout(() => setCheckoutStep('cart'), 350);
-  }
+  }, []);
 
-  const filtered = groupByCategory(dbProducts, activeFilter);
+  // Memoized so category switching never re-filters on unrelated state changes
+  const filtered = useMemo(
+    () => groupByCategory(dbProducts, activeFilter),
+    [dbProducts, activeFilter],
+  );
 
   return (
     <div className="min-h-screen bg-[#f0f9ff] text-[#0c2d4a]" dir={isEn ? 'ltr' : 'rtl'}>
@@ -518,6 +523,8 @@ export default function Home() {
                               <img
                                 src={item.imageUrl}
                                 alt={item.nameAr}
+                                loading="lazy"
+                                decoding="async"
                                 className={`w-14 h-14 sm:w-16 sm:h-16 flex-shrink-0 rounded-2xl object-cover border border-[#bae6fd] shadow-[0_4px_14px_rgba(56,189,248,0.18)] transition-all duration-200 ${outStock ? '' : 'group-hover:scale-[1.04]'}`}
                               />
                             ) : (
