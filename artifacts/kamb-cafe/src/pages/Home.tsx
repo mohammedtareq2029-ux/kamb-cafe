@@ -31,6 +31,14 @@ const FILTER_BUTTONS = [
   { labelAr: 'حلويات وخفايف',         labelEn: 'Sweets & Snacks',   key: 'حلويات وخفايف' },
 ];
 
+// Arabic → English category name lookup for the customer menu
+const CATEGORY_EN_MAP: Record<string, string> = {
+  'مشروبات ساخنة':        'Hot Drinks',
+  'مشروبات باردة وماتشا': 'Cold & Matcha',
+  'سندوتشات وخفايف':      'Sandwiches & Snacks',
+  'الحلويات':             'Desserts',
+};
+
 function groupByCategory(products: DbProduct[], active: string): [string, DbProduct[]][] {
   let filtered = products;
   if (active !== 'الكل') {
@@ -172,9 +180,9 @@ export default function Home() {
 
   function validateForm() {
     const errors: Record<string, string> = {};
-    if (!form.name.trim())    errors.name    = 'الاسم مطلوب';
-    if (!form.phone.trim())   errors.phone   = 'رقم الهاتف مطلوب';
-    if (!form.address.trim()) errors.address = 'العنوان مطلوب';
+    if (!form.name.trim())    errors.name    = isEn ? 'Name is required'          : 'الاسم مطلوب';
+    if (!form.phone.trim())   errors.phone   = isEn ? 'Phone number is required'   : 'رقم الهاتف مطلوب';
+    if (!form.address.trim()) errors.address = isEn ? 'Address is required'        : 'العنوان مطلوب';
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   }
@@ -220,7 +228,7 @@ export default function Home() {
   const filtered = groupByCategory(dbProducts, activeFilter);
 
   return (
-    <div className="min-h-screen bg-[#f0f9ff] text-[#0c2d4a]">
+    <div className="min-h-screen bg-[#f0f9ff] text-[#0c2d4a]" dir={isEn ? 'ltr' : 'rtl'}>
 
       {/* ─── HEADER ─── */}
       <motion.header
@@ -237,9 +245,9 @@ export default function Home() {
 
           {/* ── Centre nav (hidden on mobile) ── */}
           <nav className="hidden md:flex items-center gap-5 text-base font-bold">
-            <button onClick={() => scrollToSection('home')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">الرئيسية</button>
-            <button onClick={() => scrollToSection('menu')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">المنيو</button>
-            <button onClick={() => scrollToSection('contact')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">فروعنا والتواصل</button>
+            <button onClick={() => scrollToSection('home')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">{isEn ? 'Home' : 'الرئيسية'}</button>
+            <button onClick={() => scrollToSection('menu')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">{isEn ? 'Menu' : 'المنيو'}</button>
+            <button onClick={() => scrollToSection('contact')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">{isEn ? 'Branches & Contact' : 'فروعنا والتواصل'}</button>
           </nav>
 
           {/* ── Right action group ── */}
@@ -263,7 +271,7 @@ export default function Home() {
                   className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border border-[#bae6fd] text-[#0369a1] text-sm font-bold hover:bg-[#e0f2fe] transition-all active:scale-95"
                 >
                   <History className="w-4 h-4 flex-shrink-0" />
-                  <span className="hidden sm:inline">طلباتي</span>
+                  <span className="hidden sm:inline">{isEn ? 'My Orders' : 'طلباتي'}</span>
                 </button>
                 <span className="hidden lg:block text-sm font-semibold text-[#0ea5e9] max-w-[90px] truncate">
                   {user.name}
@@ -275,7 +283,7 @@ export default function Home() {
                 className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border-2 border-[#38bdf8] text-[#0369a1] font-bold text-sm hover:bg-[#e0f2fe] hover:border-[#0369a1] transition-all active:scale-95"
               >
                 <LogIn className="w-4 h-4 flex-shrink-0" />
-                <span className="hidden sm:inline">دخول</span>
+                <span className="hidden sm:inline">{isEn ? 'Sign In' : 'دخول'}</span>
               </button>
             )}
 
@@ -285,7 +293,7 @@ export default function Home() {
               className="relative flex items-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold shadow-md hover:shadow-[0_4px_16px_rgba(56,189,248,0.4)] hover:-translate-y-0.5 transition-all active:scale-95"
             >
               <ShoppingCart className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden sm:inline">السلة</span>
+              <span className="hidden sm:inline">{isEn ? 'Cart' : 'السلة'}</span>
               <AnimatePresence>
                 {cartCount > 0 && (
                   <motion.span
@@ -360,7 +368,7 @@ export default function Home() {
             className="text-3xl sm:text-5xl md:text-6xl font-black text-white leading-tight mb-6"
             style={{ textShadow: '0 4px 30px rgba(12,45,74,0.5)' }}
           >
-            أهلاً بكم في كامب كافيه
+            {isEn ? 'Welcome to KAMB Cafe' : 'أهلاً بكم في كامب كافيه'}
           </motion.h1>
 
           <motion.p
@@ -369,7 +377,9 @@ export default function Home() {
             transition={{ duration: 0.9, delay: 0.3 }}
             className="text-xl md:text-2xl text-[#bae6fd]/95 font-semibold mb-12 leading-relaxed max-w-3xl mx-auto"
           >
-            مساحتكم الهادئة لفنجان قهوة مظبوط ومشروبات مبتكرة تناسب يومكم
+            {isEn
+              ? 'Your peaceful spot for the perfect cup of coffee and innovative drinks for your day'
+              : 'مساحتكم الهادئة لفنجان قهوة مظبوط ومشروبات مبتكرة تناسب يومكم'}
           </motion.p>
 
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.5 }}>
@@ -377,7 +387,7 @@ export default function Home() {
               onClick={() => scrollToSection('menu')}
               className="inline-flex items-center justify-center px-12 py-5 rounded-full bg-[#38bdf8] text-[#0c2d4a] text-lg font-black transition-all hover:bg-[#7dd3fc] hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(56,189,248,0.45)] active:scale-95"
             >
-              تصفح المنيو
+              {isEn ? 'Browse Menu' : 'تصفح المنيو'}
             </button>
           </motion.div>
         </div>
@@ -409,9 +419,9 @@ export default function Home() {
             transition={{ duration: 0.7 }}
             className="text-center mb-12"
           >
-            <p className="text-[#0ea5e9] font-bold tracking-widest uppercase text-sm mb-4">ما نقدمه لكم</p>
+            <p className="text-[#0ea5e9] font-bold tracking-widest uppercase text-sm mb-4">{isEn ? 'WHAT WE OFFER' : 'ما نقدمه لكم'}</p>
             <h2 className="text-5xl md:text-6xl font-black text-[#0c2d4a] inline-block relative pb-6">
-              قائمة المشروبات والمأكولات
+              {isEn ? 'Drinks & Food Menu' : 'قائمة المشروبات والمأكولات'}
               <span className="absolute bottom-0 left-1/4 right-1/4 h-1.5 bg-gradient-to-r from-transparent via-[#38bdf8] to-transparent rounded-full" />
             </h2>
           </motion.div>
@@ -448,7 +458,7 @@ export default function Home() {
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                     />
                   )}
-                  {btn.labelAr}
+                  {isEn ? btn.labelEn : btn.labelAr}
                 </motion.button>
               );
             })}
@@ -461,10 +471,10 @@ export default function Home() {
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
               </svg>
-              <span className="font-bold text-lg">جاري تحميل المنيو…</span>
+              <span className="font-bold text-lg">{isEn ? 'Loading menu…' : 'جاري تحميل المنيو…'}</span>
             </div>
           ) : dbProducts.length === 0 ? (
-            <div className="text-center py-20 text-[#94a3b8] font-semibold text-lg">لا توجد منتجات بعد</div>
+            <div className="text-center py-20 text-[#94a3b8] font-semibold text-lg">{isEn ? 'No products yet' : 'لا توجد منتجات بعد'}</div>
           ) : (
             <AnimatePresence mode="wait">
               <motion.div
@@ -484,7 +494,7 @@ export default function Home() {
                     className="bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgba(12,45,74,0.07)] border border-[#bae6fd]"
                   >
                     <h3 className="text-2xl font-black text-[#0369a1] mb-6 pb-4 border-b-2 border-[#38bdf8]">
-                      {category}
+                      {isEn ? (CATEGORY_EN_MAP[category] ?? category) : category}
                     </h3>
 
                     <div className="space-y-3">
@@ -519,23 +529,26 @@ export default function Home() {
                               </div>
                             )}
 
-                            {/* Name + English subtitle + description */}
+                            {/* Name + subtitle + description */}
                             <div className="flex-1 min-w-0">
                               <p className="text-[#0c2d4a] font-bold text-sm sm:text-base leading-snug group-hover:text-[#0369a1] transition-colors truncate">
-                                {item.nameAr}
+                                {isEn && item.nameEn ? item.nameEn : item.nameAr}
                               </p>
-                              {item.nameEn && (
-                                <p className="text-[#0ea5e9] text-xs font-semibold opacity-70 truncate">{item.nameEn}</p>
-                              )}
-                              {item.descriptionAr && (
-                                <p className="text-[#64748b] text-[10px] leading-snug mt-0.5 line-clamp-2">{item.descriptionAr}</p>
-                              )}
+                              {/* Show the other-language name as a subtitle */}
+                              {isEn
+                                ? item.nameAr && <p className="text-[#0ea5e9] text-xs font-semibold opacity-70 truncate">{item.nameAr}</p>
+                                : item.nameEn && <p className="text-[#0ea5e9] text-xs font-semibold opacity-70 truncate" dir="ltr">{item.nameEn}</p>
+                              }
+                              {isEn
+                                ? item.descriptionEn && <p className="text-[#64748b] text-[10px] leading-snug mt-0.5 line-clamp-2" dir="ltr">{item.descriptionEn}</p>
+                                : item.descriptionAr && <p className="text-[#64748b] text-[10px] leading-snug mt-0.5 line-clamp-2">{item.descriptionAr}</p>
+                              }
                             </div>
 
                             {/* Out of stock badge */}
                             {outStock && (
                               <span className="flex-shrink-0 text-[10px] font-black text-red-400 bg-red-50 border border-red-200 px-2 py-1 rounded-full whitespace-nowrap">
-                                نفد المخزون
+                                {isEn ? 'Out of Stock' : 'نفد المخزون'}
                               </span>
                             )}
 
@@ -591,9 +604,9 @@ export default function Home() {
             transition={{ duration: 0.7 }}
             className="text-center mb-16"
           >
-            <p className="text-[#0ea5e9] font-bold tracking-widest uppercase text-sm mb-4">نورونا</p>
+            <p className="text-[#0ea5e9] font-bold tracking-widest uppercase text-sm mb-4">{isEn ? 'VISIT US' : 'نورونا'}</p>
             <h2 className="text-5xl md:text-6xl font-black text-[#0c2d4a] inline-block relative pb-6">
-              فروعنا وتواصل معنا
+              {isEn ? 'Our Branches & Contact' : 'فروعنا وتواصل معنا'}
               <span className="absolute bottom-0 left-1/4 right-1/4 h-1.5 bg-gradient-to-r from-transparent via-[#38bdf8] to-transparent rounded-full" />
             </h2>
           </motion.div>
@@ -610,13 +623,13 @@ export default function Home() {
                 <div className="w-16 h-16 rounded-full bg-[#bae6fd]/60 flex items-center justify-center mb-2">
                   <MapPin className="w-7 h-7 text-[#0369a1]" />
                 </div>
-                <h3 className="text-lg font-black text-[#0c2d4a]">العنوان</h3>
+                <h3 className="text-lg font-black text-[#0c2d4a]">{isEn ? 'Address' : 'العنوان'}</h3>
                 {settings.locationUrl ? (
                   <a href={settings.locationUrl} target="_blank" rel="noopener noreferrer" className="text-[#0369a1] font-semibold leading-relaxed hover:text-[#0ea5e9] underline underline-offset-2 transition-colors">
-                    {settings.address || 'مصر الجديدة، النزهة'}
+                    {settings.address || (isEn ? 'Heliopolis, El-Nozha' : 'مصر الجديدة، النزهة')}
                   </a>
                 ) : (
-                  <p className="text-[#0369a1] font-semibold leading-relaxed">{settings.address || 'مصر الجديدة، النزهة'}</p>
+                  <p className="text-[#0369a1] font-semibold leading-relaxed">{settings.address || (isEn ? 'Heliopolis, El-Nozha' : 'مصر الجديدة، النزهة')}</p>
                 )}
               </div>
 
@@ -624,19 +637,19 @@ export default function Home() {
                 <div className="w-16 h-16 rounded-full bg-[#bae6fd]/60 flex items-center justify-center mb-2">
                   <Clock className="w-7 h-7 text-[#0369a1]" />
                 </div>
-                <h3 className="text-lg font-black text-[#0c2d4a]">مواعيد العمل</h3>
-                <p className="text-[#0369a1] font-semibold leading-relaxed">يومياً من 8 صباحاً<br />حتى 12 منتصف الليل</p>
+                <h3 className="text-lg font-black text-[#0c2d4a]">{isEn ? 'Working Hours' : 'مواعيد العمل'}</h3>
+                <p className="text-[#0369a1] font-semibold leading-relaxed">{isEn ? <>Daily 8 AM<br />until Midnight</> : <>يومياً من 8 صباحاً<br />حتى 12 منتصف الليل</>}</p>
               </div>
 
               <div className="flex flex-col items-center text-center space-y-3">
                 <div className="w-16 h-16 rounded-full bg-[#bae6fd]/60 flex items-center justify-center mb-2">
                   <Phone className="w-7 h-7 text-[#0369a1]" />
                 </div>
-                <h3 className="text-lg font-black text-[#0c2d4a]">رقم الهاتف</h3>
+                <h3 className="text-lg font-black text-[#0c2d4a]">{isEn ? 'Phone Number' : 'رقم الهاتف'}</h3>
                 {settings.phone ? (
                   <a href={`tel:${settings.phone}`} className="text-[#0369a1] font-semibold hover:text-[#0ea5e9] transition-colors" dir="ltr">{settings.phone}</a>
                 ) : (
-                  <p className="text-[#64748b] font-semibold text-sm italic" dir="ltr">لم يُضف بعد</p>
+                  <p className="text-[#64748b] font-semibold text-sm italic" dir="ltr">{isEn ? 'Not added yet' : 'لم يُضف بعد'}</p>
                 )}
               </div>
             </div>
@@ -644,20 +657,20 @@ export default function Home() {
             <div className="mt-10 pt-8 border-t-2 border-[#bae6fd] flex flex-wrap items-center justify-center gap-4">
               {settings.instagramUrl ? (
                 <a href={settings.instagramUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95">
-                  <Instagram className="w-5 h-5" />الانستجرام
+                  <Instagram className="w-5 h-5" />{isEn ? 'Instagram' : 'الانستجرام'}
                 </a>
               ) : (
                 <span className="flex items-center gap-2 px-6 py-3 rounded-full bg-[#e0f2fe] text-[#94a3b8] font-bold cursor-default">
-                  <Instagram className="w-5 h-5" />الانستجرام
+                  <Instagram className="w-5 h-5" />{isEn ? 'Instagram' : 'الانستجرام'}
                 </span>
               )}
               {settings.facebookUrl ? (
                 <a href={settings.facebookUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#4267B2] to-[#385898] text-white font-bold hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95">
-                  <Facebook className="w-5 h-5" />الفيسبوك
+                  <Facebook className="w-5 h-5" />{isEn ? 'Facebook' : 'الفيسبوك'}
                 </a>
               ) : (
                 <span className="flex items-center gap-2 px-6 py-3 rounded-full bg-[#e0f2fe] text-[#94a3b8] font-bold cursor-default">
-                  <Facebook className="w-5 h-5" />الفيسبوك
+                  <Facebook className="w-5 h-5" />{isEn ? 'Facebook' : 'الفيسبوك'}
                 </span>
               )}
             </div>
@@ -667,7 +680,7 @@ export default function Home() {
 
       {/* ─── FOOTER ─── */}
       <footer className="mt-auto bg-[#0c2d4a] py-8 text-center text-white border-t-4 border-[#0369a1]">
-        <p className="font-bold text-lg tracking-wide">جميع الحقوق محفوظة © كامب كافيه 2026</p>
+        <p className="font-bold text-lg tracking-wide">{isEn ? 'All rights reserved © KAMB Cafe 2026' : 'جميع الحقوق محفوظة © كامب كافيه 2026'}</p>
       </footer>
 
       {/* ═══════════════════════════════════════════════════════════════════════
