@@ -53,8 +53,14 @@ export default function Home() {
   const heroRef = useRef<HTMLDivElement>(null);
   const [activeFilter, setActiveFilter] = useState('الكل');
 
-  // Cart state
-  const [cart, setCart]               = useState<CartItem[]>([]);
+  // Cart state — persisted to localStorage so a refresh doesn't lose items
+  const CART_KEY = 'kamb_cart';
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(CART_KEY);
+      return saved ? (JSON.parse(saved) as CartItem[]) : [];
+    } catch { return []; }
+  });
   const [cartOpen, setCartOpen]       = useState(false);
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('cart');
   const [form, setForm]               = useState({ name: '', phone: '', address: '' });
@@ -145,8 +151,14 @@ export default function Home() {
     setCart(prev => prev.filter(c => c.name !== name));
   }
 
+  // Persist cart to localStorage whenever it changes
+  useEffect(() => {
+    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* private browsing */ }
+  }, [cart]);
+
   function clearCart() {
     setCart([]);
+    try { localStorage.removeItem(CART_KEY); } catch { /* private browsing */ }
   }
 
   function openCart() {
