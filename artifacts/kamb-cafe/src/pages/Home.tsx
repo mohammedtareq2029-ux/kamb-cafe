@@ -81,7 +81,9 @@ export default function Home() {
   const [activeFilter, setActiveFilter] = useState('الكل');
 
   // Cart state — persisted to localStorage so a refresh doesn't lose items
-  const CART_KEY = 'kamb_cart';
+  const CART_KEY  = 'kamb_cart';
+  const ORDER_KEY = 'kamb_active_order'; // { id: number } while awaiting admin action
+
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem(CART_KEY);
@@ -93,6 +95,13 @@ export default function Home() {
   const [form, setForm]               = useState({ name: '', phone: '', address: '' });
   const [formErrors, setFormErrors]   = useState<Record<string, string>>({});
   const [justAdded, setJustAdded]     = useState<string | null>(null);
+
+  // Order-status tracking — persisted so a page refresh keeps the listener alive
+  const [trackedOrderId,   setTrackedOrderId]   = useState<number | null>(() => {
+    try { const s = localStorage.getItem(ORDER_KEY); return s ? JSON.parse(s).id : null; }
+    catch { return null; }
+  });
+  const [orderNotif, setOrderNotif] = useState<'accepted' | 'rejected' | null>(null);
 
   // Language
   const { isEn, toggleLang } = useLanguage();
@@ -232,6 +241,14 @@ export default function Home() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? 'حدث خطأ، حاول مرة أخرى');
       }
+      const data = await res.json();
+      // Persist the order ID so the status-polling effect can track it,
+      // even after a page refresh.
+      if (data.order?.id) {
+        const payload = JSON.stringify({ id: data.order.id });
+        try { localStorage.setItem(ORDER_KEY, payload); } catch { /* private browsing */ }
+        setTrackedOrderId(data.order.id);
+      }
       setCheckoutStep('success');
       clearCart();
       setForm({ name: '', phone: '', address: '' });
@@ -247,6 +264,38 @@ export default function Home() {
     setCartOpen(false);
     setTimeout(() => setCheckoutStep('cart'), 350);
   }, []);
+
+  // Dismiss the order-status notification and stop tracking
+  const dismissOrderNotif = useCallback(() => {
+    setOrderNotif(null);
+    setTrackedOrderId(null);
+    try { localStorage.removeItem(ORDER_KEY); } catch { /* private browsing */ }
+  }, []);
+
+  // Poll the order status every 5 s while there is an active tracked order
+  useEffect(() => {
+    if (!trackedOrderId) return;
+    let cancelled = false;
+
+    async function checkStatus() {
+      try {
+        const res = await fetch(`/api/orders/${trackedOrderId}/status?t=${Date.now()}`);
+        if (!res.ok || cancelled) return;
+        const data: { id: number; status: string } = await res.json();
+        if (data.status === 'accepted' || data.status === 'rejected') {
+          if (!cancelled) {
+            setOrderNotif(data.status as 'accepted' | 'rejected');
+            setTrackedOrderId(null);
+            try { localStorage.removeItem(ORDER_KEY); } catch { /* */ }
+          }
+        }
+      } catch { /* network hiccup — will retry */ }
+    }
+
+    checkStatus(); // immediate first check
+    const iv = setInterval(checkStatus, 5_000);
+    return () => { cancelled = true; clearInterval(iv); };
+  }, [trackedOrderId]);
 
   // Memoized so category switching never re-filters on unrelated state changes
   const filtered = useMemo(
@@ -1068,6 +1117,131 @@ export default function Home() {
        ═══════════════════════════════════════════════════════════════════════ */}
       <AnimatePresence>
         {historyOpen && <OrderHistory onClose={() => setHistoryOpen(false)} />}
+      </AnimatePresence>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          ORDER STATUS NOTIFICATION POP-UP
+          Fires when the admin accepts or rejects the customer's last order.
+       ═══════════════════════════════════════════════════════════════════════ */}
+      <AnimatePresence>
+        {orderNotif && (
+          /* Backdrop */
+          <motion.div
+            key="order-notif-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-4 sm:p-6"
+            style={{ backgroundColor: 'rgba(12,45,74,0.55)', backdropFilter: 'blur(6px)' }}
+            onClick={e => { if (e.target === e.currentTarget) dismissOrderNotif(); }}
+          >
+            {/* Card */}
+            <motion.div
+              key="order-notif-card"
+              initial={{ opacity: 0, y: 60, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 40, scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="relative w-full max-w-sm rounded-3xl overflow-hidden shadow-[0_24px_64px_rgba(12,45,74,0.35)]"
+            >
+              {orderNotif === 'accepted' ? (
+                /* ── ACCEPTED ── */
+                <div className="bg-gradient-to-br from-[#f0fdf4] via-white to-[#e0f2fe] px-6 pt-8 pb-6 text-center space-y-4">
+                  {/* Animated ring */}
+                  <div className="relative mx-auto w-24 h-24">
+                    <motion.div
+                      initial={{ scale: 0.6, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }}
+                      className="w-24 h-24 rounded-full bg-gradient-to-br from-[#34d399] to-[#0ea5e9] flex items-center justify-center shadow-[0_8px_32px_rgba(52,211,153,0.5)]"
+                    >
+                      <span className="text-4xl">☕</span>
+                    </motion.div>
+                    <motion.div
+                      initial={{ scale: 0.5, opacity: 0 }}
+                      animate={{ scale: [1, 1.18, 1], opacity: [0.7, 0.2, 0] }}
+                      transition={{ duration: 1.6, repeat: Infinity, delay: 0.3 }}
+                      className="absolute inset-0 rounded-full border-4 border-[#34d399]"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-2xl font-black text-[#0c2d4a] leading-tight">
+                      {isEn ? 'Order Accepted! ✨' : 'تم قبول طلبك! ✨'}
+                    </h3>
+                    <p className="text-[#0369a1] font-semibold leading-relaxed text-sm sm:text-base">
+                      {isEn
+                        ? 'Your order has been accepted and is being prepared! ☕✨'
+                        : 'تم قبول طلبك وجاري تحضيره الآن! ☕✨'}
+                    </p>
+                  </div>
+
+                  {/* Decorative summer stripe */}
+                  <div className="flex gap-1 justify-center pt-1">
+                    {['#38bdf8','#34d399','#fbbf24','#f97316','#38bdf8'].map((c, i) => (
+                      <motion.div
+                        key={i}
+                        initial={{ scaleY: 0 }}
+                        animate={{ scaleY: 1 }}
+                        transition={{ delay: 0.4 + i * 0.07, type: 'spring', stiffness: 300 }}
+                        className="w-6 h-1.5 rounded-full"
+                        style={{ backgroundColor: c }}
+                      />
+                    ))}
+                  </div>
+
+                  <button
+                    onClick={dismissOrderNotif}
+                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-black text-base shadow-[0_6px_20px_rgba(56,189,248,0.4)] hover:shadow-[0_8px_28px_rgba(56,189,248,0.5)] hover:-translate-y-0.5 active:scale-95 transition-all duration-200"
+                  >
+                    {isEn ? 'Great, thanks! ☕' : 'رائع، شكراً! ☕'}
+                  </button>
+                </div>
+              ) : (
+                /* ── REJECTED ── */
+                <div className="bg-gradient-to-br from-[#fff7ed] via-white to-[#f0f9ff] px-6 pt-8 pb-6 text-center space-y-4">
+                  <motion.div
+                    initial={{ scale: 0.6, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }}
+                    className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-[#fde68a] to-[#f97316] flex items-center justify-center shadow-[0_8px_32px_rgba(249,115,22,0.35)]"
+                  >
+                    <span className="text-4xl">😔</span>
+                  </motion.div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-xl font-black text-[#0c2d4a]">
+                      {isEn ? 'Order Not Accepted' : 'تعذّر قبول طلبك'}
+                    </h3>
+                    <p className="text-[#64748b] font-semibold leading-relaxed text-sm sm:text-base">
+                      {isEn
+                        ? 'Sorry, your order could not be accepted at this moment. Please try again or contact us directly.'
+                        : 'عذراً، تعذّر قبول طلبك في الوقت الحالي. يمكنك المحاولة مرة أخرى أو التواصل معنا مباشرةً.'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col gap-2 pt-1">
+                    <button
+                      onClick={dismissOrderNotif}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#f97316] to-[#ea580c] text-white font-black text-base shadow-[0_6px_20px_rgba(249,115,22,0.35)] hover:-translate-y-0.5 active:scale-95 transition-all duration-200"
+                    >
+                      {isEn ? 'Got it' : 'حسناً'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Close × button */}
+              <button
+                onClick={dismissOrderNotif}
+                aria-label="Close"
+                className="absolute top-4 left-4 w-8 h-8 rounded-full bg-white/80 backdrop-blur border border-[#e0f2fe] flex items-center justify-center text-[#64748b] hover:text-[#0c2d4a] hover:bg-white transition-all shadow-sm"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
       </AnimatePresence>
 
     </div>

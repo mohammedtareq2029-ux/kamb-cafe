@@ -56,6 +56,32 @@ router.post("/", async (req, res) => {
   }
 });
 
+// ── GET /api/orders/:id/status ───────────────────────────────────────────────
+// Public — only exposes the status field so the customer can track their order
+// without requiring auth. No personal data is leaked.
+router.get("/:id/status", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id) || id <= 0) {
+      res.status(400).json({ error: "رقم الطلب غير صحيح" });
+      return;
+    }
+    const rows = await db
+      .select({ id: kambOrders.id, status: kambOrders.status })
+      .from(kambOrders)
+      .where(eq(kambOrders.id, id))
+      .limit(1);
+    if (!rows.length) {
+      res.status(404).json({ error: "الطلب غير موجود" });
+      return;
+    }
+    res.json(rows[0]);
+  } catch (err) {
+    req.log?.error(err, "order status error");
+    res.status(500).json({ error: "حدث خطأ أثناء جلب حالة الطلب" });
+  }
+});
+
 // ── GET /api/orders ───────────────────────────────────────────────────────────
 // Auth-required — returns orders for the logged-in user
 router.get("/", requireAuth, async (req, res) => {
