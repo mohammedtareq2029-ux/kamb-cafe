@@ -6,7 +6,7 @@ import {
   Bell, BellOff, Package, Check, X, Phone, MapPin,
   User, Clock, ShoppingBag, ChevronDown, ChevronUp,
   Loader2, Instagram, Facebook, Link, Settings,
-  Plus, Pencil, Trash2,
+  Plus, Pencil, Trash2, UploadCloud,
 } from 'lucide-react';
 import {
   DEFAULT_MENU,
@@ -431,6 +431,11 @@ export default function Admin() {
   const [updatingId, setUpdatingId]   = useState<number | null>(null);
   const lastMaxIdRef                  = useRef<number>(0);
 
+  // Image upload state
+  const imageFileRef    = useRef<HTMLInputElement>(null);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageDragging,  setImageDragging]  = useState(false);
+
   // Notification modal
   const [notifQueue, setNotifQueue]   = useState<AdminOrder[]>([]);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -626,8 +631,47 @@ export default function Admin() {
 
   const handleLogout = doLogout;
 
+  // ── Image upload ──────────────────────────────────────────────────────────
+  async function uploadImageFile(file: File) {
+    if (!file.type.match(/image\/(jpeg|jpg|png|webp)/)) {
+      addToast('يُقبل فقط: JPG، PNG، WEBP', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      addToast('حجم الصورة يجب أن يكون أقل من 5MB', 'error');
+      return;
+    }
+    setImageUploading(true);
+    const fd = new FormData();
+    fd.append('image', file);
+    const token = sessionStorage.getItem(SESSION_KEY) ?? '';
+    try {
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setProductForm(f => ({ ...f, imageUrl: data.url }));
+      addToast('تم رفع الصورة ✅', 'success');
+    } catch {
+      addToast('فشل رفع الصورة، حاول مرة أخرى', 'error');
+    } finally {
+      setImageUploading(false);
+    }
+  }
+
   // ── Price editing ─────────────────────────────────────────────────────────
+  // Draft uses (number | string) so the field can be fully cleared while typing.
+  // Validation only fires on explicit Save, not on every keystroke.
   function handlePriceChange(name: string, raw: string) {
+    // Allow empty string so the user can clear and retype without the field locking
+    if (raw === '') {
+      setDraft(prev => ({ ...prev, [name]: '' as unknown as number }));
+      setDirty(true);
+      return;
+    }
     const num = parseInt(raw, 10);
     if (isNaN(num) || num < 0) return;
     setDraft(prev => ({ ...prev, [name]: num }));
@@ -635,9 +679,13 @@ export default function Admin() {
   }
 
   function handleSave() {
-    const zero = Object.entries(draft).find(([, v]) => v === 0);
-    if (zero) { addToast(`السعر لا يمكن أن يكون صفر: ${zero[0]}`, 'error'); return; }
-    savePriceOverrides(draft);
+    const invalid = Object.entries(draft).find(([, v]) => !v || Number(v) <= 0);
+    if (invalid) { addToast(`السعر لا يمكن أن يكون صفراً أو فارغاً: ${invalid[0]}`, 'error'); return; }
+    // Ensure we always persist clean numbers
+    const numeric = Object.fromEntries(
+      Object.entries(draft).map(([k, v]) => [k, Number(v)])
+    ) as Record<string, number>;
+    savePriceOverrides(numeric);
     window.dispatchEvent(new StorageEvent('storage', { key: PRICES_KEY }));
     setDirty(false);
     addToast('تم حفظ الأسعار بنجاح ✅', 'success');
@@ -1391,21 +1439,96 @@ export default function Admin() {
                     </div>
                   </div>
 
-                  {/* Row 4: Image URL */}
-                  <div className="space-y-1.5">
-                    <label className="block text-sm font-black text-[#0c2d4a]">رابط الصورة (Image URL)</label>
+                  {/* Row 4: Image Upload */}
+                  <div className="space-y-2">
+                    <label className="block text-sm font-black text-[#0c2d4a]">صورة المنتج</label>
+
+                    {/* Hidden file picker */}
                     <input
-                      type="url"
-                      dir="ltr"
-                      value={productForm.imageUrl}
-                      onChange={e => setProductForm(f => ({ ...f, imageUrl: e.target.value }))}
-                      placeholder="https://example.com/image.jpg"
-                      className="w-full px-4 py-3 rounded-xl bg-white border-2 border-[#bae6fd] text-[#0c2d4a] font-semibold placeholder:text-[#94a3b8] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all text-left"
+                      ref={imageFileRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={e => {
+                        const f = e.target.files?.[0];
+                        if (f) uploadImageFile(f);
+                        e.target.value = ''; // allow re-selecting the same file
+                      }}
                     />
-                    {productForm.imageUrl && (
-                      <div className="flex items-center gap-3 pt-1">
-                        <img src={productForm.imageUrl} alt="معاينة" className="w-14 h-14 rounded-xl object-cover border-2 border-[#bae6fd] shadow" onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-                        <span className="text-xs text-[#0ea5e9] font-semibold">معاينة الصورة</span>
+
+                    {productForm.imageUrl ? (
+                      /* ── Preview + change / remove controls ── */
+                      <div className="flex items-start gap-4 p-4 rounded-2xl bg-[#f0f9ff] border-2 border-[#bae6fd]">
+                        <img
+                          src={productForm.imageUrl}
+                          alt="معاينة"
+                          className="w-20 h-20 flex-shrink-0 rounded-xl object-cover border-2 border-[#bae6fd] shadow"
+                          onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold text-[#0369a1] mb-3">معاينة الصورة</p>
+                          <div className="flex gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => imageFileRef.current?.click()}
+                              disabled={imageUploading}
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#38bdf8] text-white text-xs font-bold hover:bg-[#0ea5e9] active:scale-95 transition-all disabled:opacity-50"
+                            >
+                              {imageUploading
+                                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                : <UploadCloud className="w-3.5 h-3.5" />}
+                              تغيير الصورة
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setProductForm(f => ({ ...f, imageUrl: '' }))}
+                              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-500 text-xs font-bold hover:bg-red-100 active:scale-95 transition-all"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              حذف الصورة
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      /* ── Drag & Drop / Browse zone ── */
+                      <div
+                        onDragOver={e => { e.preventDefault(); setImageDragging(true); }}
+                        onDragEnter={() => setImageDragging(true)}
+                        onDragLeave={e => {
+                          if (!e.currentTarget.contains(e.relatedTarget as Node)) setImageDragging(false);
+                        }}
+                        onDrop={e => {
+                          e.preventDefault();
+                          setImageDragging(false);
+                          const f = e.dataTransfer.files?.[0];
+                          if (f) uploadImageFile(f);
+                        }}
+                        onClick={() => !imageUploading && imageFileRef.current?.click()}
+                        className={`relative flex flex-col items-center justify-center gap-3 py-8 px-4 rounded-2xl border-2 border-dashed select-none transition-all cursor-pointer ${
+                          imageDragging
+                            ? 'border-[#38bdf8] bg-[#e0f2fe] scale-[1.01]'
+                            : 'border-[#bae6fd] bg-[#f0f9ff] hover:border-[#38bdf8] hover:bg-[#e0f2fe]'
+                        } ${imageUploading ? 'pointer-events-none' : ''}`}
+                      >
+                        {imageUploading ? (
+                          <>
+                            <Loader2 className="w-8 h-8 text-[#38bdf8] animate-spin" />
+                            <p className="text-sm font-bold text-[#0369a1]">جاري رفع الصورة…</p>
+                          </>
+                        ) : (
+                          <>
+                            <div className="w-12 h-12 rounded-2xl bg-white border-2 border-[#bae6fd] flex items-center justify-center shadow">
+                              <UploadCloud className="w-6 h-6 text-[#38bdf8]" />
+                            </div>
+                            <div className="text-center pointer-events-none">
+                              <p className="text-sm font-black text-[#0369a1]">
+                                {imageDragging ? 'أفلت الصورة هنا ↓' : 'اسحب الصورة هنا أو اضغط للاختيار'}
+                              </p>
+                              <p className="text-xs text-[#64748b] font-medium mt-1">PNG، JPG، WEBP — حتى 5MB</p>
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>

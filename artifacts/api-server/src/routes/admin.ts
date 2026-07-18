@@ -1,9 +1,31 @@
 import { Router, Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 import { db } from "@workspace/db";
 import { kambOrders, kambSettings, kambProducts } from "@workspace/db/schema";
 import { desc, gt, eq, asc } from "drizzle-orm";
 import { getOrCreateSettings } from "./settings";
+
+// ── Image upload storage ───────────────────────────────────────────────────────
+const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const imageUpload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase() || ".jpg";
+      cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`);
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
+  fileFilter: (_req, file, cb) => {
+    if (/image\/(jpeg|jpg|png|webp)/.test(file.mimetype)) cb(null, true);
+    else cb(new Error("Only JPEG, PNG, and WEBP images are allowed"));
+  },
+});
 
 const router = Router();
 
@@ -95,6 +117,15 @@ function requireAdmin(req: Request, res: Response, next: NextFunction): void {
 
 // All routes below this line require a valid admin JWT
 router.use(requireAdmin);
+
+// ── POST /api/admin/upload ────────────────────────────────────────────────────
+router.post("/upload", imageUpload.single("image"), (req, res) => {
+  if (!req.file) {
+    res.status(400).json({ error: "لم يتم تحميل أي صورة" });
+    return;
+  }
+  res.json({ url: `/api/uploads/${req.file.filename}` });
+});
 
 // ── GET /api/admin/orders ─────────────────────────────────────────────────────
 router.get("/orders", async (req, res) => {
