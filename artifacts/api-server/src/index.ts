@@ -1,13 +1,19 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 
-const rawPort = process.env["PORT"];
-
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
+// ── Required secrets — fail fast so misconfiguration is obvious ──────────────
+const REQUIRED_SECRETS = ["PORT", "SESSION_SECRET", "KAMB_ADMIN_KEY"] as const;
+const missing = REQUIRED_SECRETS.filter((k) => !process.env[k]);
+if (missing.length > 0) {
+  // Use process.stderr directly — logger may not be fully initialised yet
+  process.stderr.write(
+    `[FATAL] Missing required environment variables: ${missing.join(", ")}\n` +
+      `Set them in Replit Secrets before starting the server.\n`,
   );
+  process.exit(1);
 }
+
+const rawPort = process.env["PORT"];
 
 const port = Number(rawPort);
 

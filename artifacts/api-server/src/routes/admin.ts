@@ -7,9 +7,11 @@ import { getOrCreateSettings } from "./settings";
 
 const router = Router();
 
-// ── JWT secret (must come from env in production) ──────────────────────────────
+// ── JWT secret — required; startup validation in index.ts ensures it exists ────
 function getSecret(): string {
-  return process.env.SESSION_SECRET ?? "kamb-dev-secret-CHANGE-IN-PROD";
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error("SESSION_SECRET is not set — cannot sign/verify tokens");
+  return secret;
 }
 
 // ── In-memory rate limiter (5 attempts / 60 s per IP) ─────────────────────────
@@ -57,7 +59,11 @@ router.post("/login", async (req, res) => {
   }
 
   const { password } = req.body as { password?: string };
-  const adminPassword = process.env.KAMB_ADMIN_KEY ?? "Kamb2026";
+  const adminPassword = process.env.KAMB_ADMIN_KEY;
+  if (!adminPassword) {
+    res.status(500).json({ error: "خطأ في إعداد الخادم — تواصل مع المسؤول" });
+    return;
+  }
 
   if (!password || password !== adminPassword) {
     res.status(401).json({ error: "كلمة المرور غير صحيحة، حاول مرة أخرى." });
