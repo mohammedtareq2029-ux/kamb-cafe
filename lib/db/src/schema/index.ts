@@ -28,6 +28,7 @@ export const kambOrders = pgTable("kamb_orders", {
 export const kambSettings = pgTable("kamb_settings", {
   id:                   serial("id").primaryKey(),
   phone:                text("phone").notNull().default(""),
+  phone2:               text("phone2").notNull().default(""),
   address:              text("address").notNull().default("مصر الجديدة، النزهة"),
   locationUrl:          text("location_url").notNull().default(""),
   instagramUrl:         text("instagram_url").notNull().default(""),

@@ -164,10 +164,10 @@ router.get("/settings", async (req, res) => {
 router.put("/settings", async (req, res) => {
   try {
     const {
-      phone, address, locationUrl, instagramUrl, facebookUrl,
+      phone, phone2, address, locationUrl, instagramUrl, facebookUrl,
       busyMode, happyHourActive, happyHourDiscount, happyHourEndsAt,
     } = req.body as {
-      phone?: string; address?: string; locationUrl?: string;
+      phone?: string; phone2?: string; address?: string; locationUrl?: string;
       instagramUrl?: string; facebookUrl?: string;
       busyMode?: boolean; happyHourActive?: boolean;
       happyHourDiscount?: number; happyHourEndsAt?: string | null;
@@ -176,6 +176,7 @@ router.put("/settings", async (req, res) => {
     const existing = await getOrCreateSettings();
     const updates: Record<string, unknown> = { updatedAt: new Date() };
     if (phone        !== undefined) updates.phone        = phone;
+    if (phone2       !== undefined) updates.phone2       = phone2;
     if (address      !== undefined) updates.address      = address;
     if (locationUrl  !== undefined) updates.locationUrl  = locationUrl;
     if (instagramUrl !== undefined) updates.instagramUrl = instagramUrl;

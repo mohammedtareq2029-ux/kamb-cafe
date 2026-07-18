@@ -88,7 +88,7 @@ export default function Home() {
   const [menuLoading, setMenuLoading] = useState(true);
 
   const fetchMenu = () =>
-    fetch('/api/menu')
+    fetch(`/api/menu?t=${Date.now()}`)
       .then(r => r.json())
       .then(d => { if (d.products) setDbProducts(d.products); })
       .catch(() => {})
@@ -105,6 +105,7 @@ export default function Home() {
   // استبدل القديم بده:
   const [settings, setSettings] = useState({
     phone: '',
+    phone2: '',
     address: 'مصر الجديدة، النزهة',
     locationUrl: '',
     instagramUrl: '',
@@ -650,6 +651,9 @@ export default function Home() {
                   <a href={`tel:${settings.phone}`} className="text-[#0369a1] font-semibold hover:text-[#0ea5e9] transition-colors" dir="ltr">{settings.phone}</a>
                 ) : (
                   <p className="text-[#64748b] font-semibold text-sm italic" dir="ltr">{isEn ? 'Not added yet' : 'لم يُضف بعد'}</p>
+                )}
+                {settings.phone2 && (
+                  <a href={`tel:${settings.phone2}`} className="text-[#0369a1] font-semibold hover:text-[#0ea5e9] transition-colors" dir="ltr">{settings.phone2}</a>
                 )}
               </div>
             </div>

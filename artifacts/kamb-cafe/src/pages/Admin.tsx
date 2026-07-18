@@ -447,10 +447,10 @@ export default function Admin() {
 
   // Shop settings
   type SettingsForm = {
-    phone: string; address: string;
+    phone: string; phone2: string; address: string;
     locationUrl: string; instagramUrl: string; facebookUrl: string;
   };
-  const [settingsForm, setSettingsForm]       = useState<SettingsForm>({ phone: '', address: '', locationUrl: '', instagramUrl: '', facebookUrl: '' });
+  const [settingsForm, setSettingsForm]       = useState<SettingsForm>({ phone: '', phone2: '', address: '', locationUrl: '', instagramUrl: '', facebookUrl: '' });
   const [settingsSaved, setSettingsSaved]     = useState<SettingsForm | null>(null);
   const [settingsDirty, setSettingsDirty]     = useState(false);
   const [settingsSaving, setSettingsSaving]   = useState(false);
@@ -523,6 +523,7 @@ export default function Admin() {
         if (data.settings) {
           setSettingsForm({
             phone:        data.settings.phone        ?? '',
+            phone2:       data.settings.phone2       ?? '',
             address:      data.settings.address      ?? '',
             locationUrl:  data.settings.locationUrl  ?? '',
             instagramUrl: data.settings.instagramUrl ?? '',
@@ -993,11 +994,11 @@ export default function Admin() {
               </div>
 
               <div className="p-5 sm:p-6 space-y-4">
-                {/* Phone */}
+                {/* Primary Phone */}
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-2 text-sm font-bold text-[#94a3b8]">
                     <Phone className="w-3.5 h-3.5 text-[#38bdf8]" />
-                    رقم الهاتف
+                    رقم الهاتف الأساسي
                   </label>
                   <input
                     type="tel"
@@ -1007,6 +1008,24 @@ export default function Admin() {
                     onChange={e => onSettingsChange('phone', e.target.value)}
                     className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.1)] transition-all text-left"
                   />
+                </div>
+
+                {/* Secondary Phone */}
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-2 text-sm font-bold text-[#94a3b8]">
+                    <Phone className="w-3.5 h-3.5 text-[#34d399]" />
+                    رقم الهاتف الثانوي
+                    <span className="text-[#334155] font-normal text-xs">(اختياري)</span>
+                  </label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    placeholder="01xxxxxxxxx"
+                    value={settingsForm.phone2}
+                    onChange={e => onSettingsChange('phone2', e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#34d399] focus:shadow-[0_0_0_4px_rgba(52,211,153,0.1)] transition-all text-left"
+                  />
+                  <p className="text-[#334155] text-xs font-medium">رقم اتصال إضافي — يظهر بشكل مستقل في الموقع.</p>
                 </div>
 
                 {/* Address text */}

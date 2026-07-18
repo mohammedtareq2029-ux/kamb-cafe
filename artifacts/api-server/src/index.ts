@@ -1,16 +1,22 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 
-// ── Required secrets — fail fast so misconfiguration is obvious ──────────────
-const REQUIRED_SECRETS = ["PORT", "SESSION_SECRET", "KAMB_ADMIN_KEY"] as const;
-const missing = REQUIRED_SECRETS.filter((k) => !process.env[k]);
+// ── Required env vars — fail fast so misconfiguration is obvious ─────────────
+// KAMB_ADMIN_KEY is checked lazily per-request in admin routes so the server
+// can still start even if the secret hasn't propagated yet.
+const REQUIRED_VARS = ["PORT", "SESSION_SECRET"] as const;
+const missing = REQUIRED_VARS.filter((k) => !process.env[k]);
 if (missing.length > 0) {
-  // Use process.stderr directly — logger may not be fully initialised yet
   process.stderr.write(
     `[FATAL] Missing required environment variables: ${missing.join(", ")}\n` +
       `Set them in Replit Secrets before starting the server.\n`,
   );
   process.exit(1);
+}
+if (!process.env["KAMB_ADMIN_KEY"]) {
+  process.stderr.write(
+    `[WARN] KAMB_ADMIN_KEY is not set — admin login will return 500 until it is configured.\n`,
+  );
 }
 
 const rawPort = process.env["PORT"];
