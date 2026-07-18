@@ -1,6 +1,6 @@
 import { useRef, useState, useMemo, useEffect } from 'react';
 import { motion, useScroll, useTransform, useSpring, AnimatePresence } from 'framer-motion';
-import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, UserCircle, History, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, History, AlertCircle } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
 import { useAuth } from '@/contexts/AuthContext';
 import AuthModal    from '@/components/AuthModal';

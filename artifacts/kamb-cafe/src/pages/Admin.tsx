@@ -17,9 +17,8 @@ import {
 } from '@/lib/menuData';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const PASSWORD     = 'Kamb2026';
-const ADMIN_KEY    = 'Kamb2026';
-const SESSION_KEY  = 'kamb_admin_authed';
+// NOTE: No passwords are stored here. Login is validated server-side.
+const SESSION_KEY  = 'kamb_admin_token'; // stores the JWT issued by the server
 const POLL_MS      = 4000;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -82,15 +81,25 @@ function buildDraftPrices(): Record<string, number> {
   return draft;
 }
 
-async function adminFetch(path: string, opts: RequestInit = {}) {
+async function adminFetch(
+  path: string,
+  opts: RequestInit = {},
+  onUnauthorized?: () => void,
+) {
+  const token = sessionStorage.getItem(SESSION_KEY) ?? '';
   const res = await fetch(`/api/admin${path}`, {
     headers: {
       'Content-Type':  'application/json',
-      'X-Admin-Key':   ADMIN_KEY,
+      'Authorization': `Bearer ${token}`,
       ...(opts.headers ?? {}),
     },
     ...opts,
   });
+  // Token expired or invalid → trigger logout
+  if (res.status === 403 && onUnauthorized) {
+    onUnauthorized();
+    throw new Error('انتهت جلسة الدخول — يرجى تسجيل الدخول مجدداً');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? 'خطأ في الخادم');
   return data;
@@ -397,12 +406,20 @@ function NewOrderModal({
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 export default function Admin() {
-  // Auth
-  const [authed, setAuthed]         = useState(() => sessionStorage.getItem(SESSION_KEY) === '1');
-  const [pwInput, setPwInput]       = useState('');
-  const [showPw, setShowPw]         = useState(false);
-  const [loginError, setLoginError] = useState('');
-  const [loginShake, setLoginShake] = useState(false);
+  // Auth — token is a JWT issued by the server; we check it hasn't expired locally
+  const [authed, setAuthed] = useState(() => {
+    const token = sessionStorage.getItem(SESSION_KEY);
+    if (!token) return false;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      return typeof payload.exp === 'number' && payload.exp * 1000 > Date.now();
+    } catch { return false; }
+  });
+  const [pwInput, setPwInput]           = useState('');
+  const [showPw, setShowPw]             = useState(false);
+  const [loginError, setLoginError]     = useState('');
+  const [loginShake, setLoginShake]     = useState(false);
+  const [loginSubmitting, setLoginSubmitting] = useState(false);
 
   // Prices draft
   const [draft, setDraft] = useState<Record<string, number>>(buildDraftPrices);
@@ -458,7 +475,7 @@ export default function Admin() {
     e.preventDefault();
     setSettingsSaving(true);
     try {
-      const data = await adminFetch('/settings', { method: 'PUT', body: JSON.stringify(settingsForm) });
+      const data = await adminFetch('/settings', { method: 'PUT', body: JSON.stringify(settingsForm) }, doLogout);
       setSettingsSaved(data.settings);
       setSettingsDirty(false);
       addToast('تم حفظ إعدادات الكافيه ✅', 'success');
@@ -475,13 +492,20 @@ export default function Admin() {
     document.documentElement.lang = 'ar';
   }, []);
 
+  // ── Stable logout helper (defined early so effects can use it) ───────────
+  const doLogout = useCallback(() => {
+    sessionStorage.removeItem(SESSION_KEY);
+    setAuthed(false);
+    setPwInput('');
+  }, []);
+
   // ── Initial orders load + polling ────────────────────────────────────────
   useEffect(() => {
     if (!authed) return;
 
     // Load all orders once on mount
     setOrdersLoading(true);
-    adminFetch('/orders')
+    adminFetch('/orders', {}, doLogout)
       .then(data => {
         const all: AdminOrder[] = data.orders ?? [];
         setOrders(all);
@@ -494,7 +518,7 @@ export default function Admin() {
 
     // Load shop settings
     setSettingsLoading(true);
-    adminFetch('/settings')
+    adminFetch('/settings', {}, doLogout)
       .then(data => {
         if (data.settings) {
           setSettingsForm({
@@ -513,7 +537,7 @@ export default function Admin() {
     // Poll every 4 s for new orders
     const interval = setInterval(async () => {
       try {
-        const data = await adminFetch(`/orders/poll?since=${lastMaxIdRef.current}`);
+        const data = await adminFetch(`/orders/poll?since=${lastMaxIdRef.current}`, {}, doLogout);
         const newOrders: AdminOrder[] = data.orders ?? [];
         if (newOrders.length > 0) {
           const maxId = Math.max(...newOrders.map(o => o.id));
@@ -543,7 +567,7 @@ export default function Admin() {
       await adminFetch(`/orders/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
-      });
+      }, doLogout);
       setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
       addToast(
         status === 'accepted' ? `✅ تم قبول طلب #${id}` : `❌ تم رفض طلب #${id}`,
@@ -562,25 +586,37 @@ export default function Admin() {
   const dismissModal = () => setNotifQueue(prev => prev.slice(1));
 
   // ── Auth ──────────────────────────────────────────────────────────────────
-  function handleLogin(e: React.FormEvent) {
+  async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (pwInput === PASSWORD) {
-      sessionStorage.setItem(SESSION_KEY, '1');
+    setLoginSubmitting(true);
+    setLoginError('');
+    try {
+      const res = await fetch('/api/admin/login', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ password: pwInput }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoginError(data.error ?? 'كلمة المرور غير صحيحة، حاول مرة أخرى.');
+        setLoginShake(true);
+        setTimeout(() => setLoginShake(false), 600);
+        setPwInput('');
+        return;
+      }
+      sessionStorage.setItem(SESSION_KEY, data.token);
       setAuthed(true);
       setLoginError('');
-    } else {
-      setLoginError('كلمة المرور غير صحيحة، حاول مرة أخرى.');
+    } catch {
+      setLoginError('تعذّر الاتصال بالخادم، حاول مرة أخرى.');
       setLoginShake(true);
       setTimeout(() => setLoginShake(false), 600);
-      setPwInput('');
+    } finally {
+      setLoginSubmitting(false);
     }
   }
 
-  function handleLogout() {
-    sessionStorage.removeItem(SESSION_KEY);
-    setAuthed(false);
-    setPwInput('');
-  }
+  const handleLogout = doLogout;
 
   // ── Price editing ─────────────────────────────────────────────────────────
   function handlePriceChange(name: string, raw: string) {
@@ -659,8 +695,15 @@ export default function Admin() {
                 </AnimatePresence>
               </div>
 
-              <button type="submit" className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#0369a1] to-[#38bdf8] text-white font-black text-lg shadow-[0_6px_24px_rgba(56,189,248,0.3)] hover:shadow-[0_8px_32px_rgba(56,189,248,0.45)] hover:-translate-y-0.5 active:scale-95 transition-all duration-200 flex items-center justify-center gap-2">
-                <Lock className="w-5 h-5" />دخول
+              <button
+                type="submit"
+                disabled={loginSubmitting}
+                className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#0369a1] to-[#38bdf8] text-white font-black text-lg shadow-[0_6px_24px_rgba(56,189,248,0.3)] hover:shadow-[0_8px_32px_rgba(56,189,248,0.45)] hover:-translate-y-0.5 active:scale-95 transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-70 disabled:pointer-events-none"
+              >
+                {loginSubmitting
+                  ? <><Loader2 className="w-5 h-5 animate-spin" />جاري التحقق…</>
+                  : <><Lock className="w-5 h-5" />دخول</>
+                }
               </button>
             </form>
 
