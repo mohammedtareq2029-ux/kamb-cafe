@@ -561,7 +561,7 @@ export default function Home() {
 
                             {/* Price */}
                             <span className="text-[#0369a1] font-black text-base sm:text-lg whitespace-nowrap flex-shrink-0">
-                              {item.price}<span className="text-xs font-bold mr-0.5">ج.م</span>
+                              {item.price}<span className="text-xs font-bold ms-0.5">ج.م</span>
                             </span>
 
                             {/* Add to cart button */}
@@ -656,7 +656,7 @@ export default function Home() {
                 {settings.phone ? (
                   <a href={`tel:${settings.phone}`} className="text-[#0369a1] font-semibold hover:text-[#0ea5e9] transition-colors" dir="ltr">{settings.phone}</a>
                 ) : (
-                  <p className="text-[#64748b] font-semibold text-sm italic" dir="ltr">{isEn ? 'Not added yet' : 'لم يُضف بعد'}</p>
+                  <p className="text-[#64748b] font-semibold text-sm" dir={isEn ? 'ltr' : 'rtl'}>{isEn ? 'Not added yet' : 'لم يُضف بعد'}</p>
                 )}
                 {settings.phone2 && (
                   <a href={`tel:${settings.phone2}`} className="text-[#0369a1] font-semibold hover:text-[#0ea5e9] transition-colors" dir="ltr">{settings.phone2}</a>
@@ -813,7 +813,7 @@ export default function Home() {
                                 <p className="font-bold text-[#0c2d4a] text-sm leading-tight truncate">{item.name}</p>
                                 <p className="text-[#0369a1] font-black text-base mt-0.5">
                                   {item.price * item.qty}
-                                  <span className="text-xs font-bold mr-0.5">ج.م</span>
+                                  <span className="text-xs font-bold ms-0.5">ج.م</span>
                                 </p>
                               </div>
 
@@ -853,7 +853,7 @@ export default function Home() {
                         <div className="flex items-center justify-between">
                           <span className="text-[#64748b] font-semibold">الإجمالي</span>
                           <span className="text-2xl font-black text-[#0c2d4a]">
-                            {cartTotal}<span className="text-sm font-bold mr-1">ج.م</span>
+                            {cartTotal}<span className="text-sm font-bold ms-1">ج.م</span>
                           </span>
                         </div>
                         <button

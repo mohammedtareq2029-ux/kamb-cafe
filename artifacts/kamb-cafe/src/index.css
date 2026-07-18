@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -98,6 +98,7 @@
   --chart-5: 187 96% 92%;
 
   --app-font-sans: 'Cairo', sans-serif;
+  --app-font-latin: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: Menlo, monospace;
 
@@ -162,6 +163,13 @@
   
   html {
     scroll-behavior: smooth;
+  }
+
+  /* Switch to Inter for Latin/LTR so English text is crisp and upright */
+  html[dir="ltr"] body,
+  html[dir="ltr"] {
+    font-family: var(--app-font-latin);
+    font-style: normal;
   }
 }
 

@@ -24,6 +24,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try { localStorage.setItem('kamb_lang', lang); } catch { /* private browsing */ }
+    // Sync the <html> element so browser chrome, scrollbars, form controls,
+    // and CSS [dir] selectors all respond correctly to language changes.
+    const root = document.documentElement;
+    root.dir  = lang === 'en' ? 'ltr' : 'rtl';
+    root.lang = lang;
   }, [lang]);
 
   return (
