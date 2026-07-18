@@ -534,6 +534,13 @@ export default function Admin() {
       .catch(() => {})
       .finally(() => setSettingsLoading(false));
 
+    // Load products
+    setProductsLoading(true);
+    adminFetch('/products', {}, doLogout)
+      .then(data => { if (data.products) setProducts(data.products); })
+      .catch(() => addToast('تعذّر تحميل المنتجات', 'error'))
+      .finally(() => setProductsLoading(false));
+
     // Poll every 4 s for new orders
     const interval = setInterval(async () => {
       try {
@@ -641,6 +648,91 @@ export default function Admin() {
     setDraft(buildDraftPrices());
     setDirty(false);
     addToast('تم استعادة الأسعار الأصلية', 'warning');
+  }
+
+  // ── Product management handlers ───────────────────────────────────────────
+  const refreshProducts = useCallback(async () => {
+    setProductsLoading(true);
+    try {
+      const data = await adminFetch('/products', {}, doLogout);
+      if (data.products) setProducts(data.products);
+    } catch { addToast('تعذّر تحميل المنتجات', 'error'); }
+    finally { setProductsLoading(false); }
+  }, [doLogout, addToast]);
+
+  async function saveProduct(e: React.FormEvent) {
+    e.preventDefault();
+    const price = parseFloat(productForm.price);
+    if (!productForm.nameAr.trim()) { addToast('الاسم العربي مطلوب', 'error'); return; }
+    if (!price || price <= 0)       { addToast('يجب إدخال سعر صحيح أكبر من صفر', 'error'); return; }
+    if (!productForm.category)      { addToast('اختر الفئة', 'error'); return; }
+    setSavingProduct(true);
+    try {
+      if (editingProduct) {
+        await adminFetch(`/products/${editingProduct.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ ...productForm, price }),
+        }, doLogout);
+        addToast('تم تعديل المنتج ✅', 'success');
+      } else {
+        await adminFetch('/products', {
+          method: 'POST',
+          body: JSON.stringify({ ...productForm, price }),
+        }, doLogout);
+        addToast('تم إضافة المنتج ✅', 'success');
+      }
+      setProductForm(EMPTY_PF);
+      setEditingProduct(null);
+      setShowAddForm(false);
+      await refreshProducts();
+    } catch (err: any) {
+      addToast(err.message ?? 'حدث خطأ', 'error');
+    } finally {
+      setSavingProduct(false);
+    }
+  }
+
+  async function deleteProduct(id: number) {
+    try {
+      await adminFetch(`/products/${id}`, { method: 'DELETE' }, doLogout);
+      setProducts(prev => prev.filter(p => p.id !== id));
+      setDeleteConfirmId(null);
+      addToast('تم حذف المنتج', 'warning');
+    } catch { addToast('حدث خطأ أثناء الحذف', 'error'); }
+  }
+
+  async function toggleStock(product: AdminProduct) {
+    setTogglingStockId(product.id);
+    try {
+      const data = await adminFetch(`/products/${product.id}/stock`, {
+        method: 'PATCH',
+        body: JSON.stringify({ inStock: !product.inStock }),
+      }, doLogout);
+      setProducts(prev => prev.map(p => p.id === product.id ? data.product : p));
+    } catch { addToast('حدث خطأ أثناء تعديل المخزون', 'error'); }
+    finally { setTogglingStockId(null); }
+  }
+
+  function startEdit(product: AdminProduct) {
+    setEditingProduct(product);
+    setProductForm({
+      nameAr:        product.nameAr,
+      nameEn:        product.nameEn,
+      descriptionAr: product.descriptionAr,
+      descriptionEn: product.descriptionEn,
+      price:         String(product.price),
+      category:      product.category,
+      imageUrl:      product.imageUrl,
+    });
+    setShowAddForm(true);
+    setTimeout(() =>
+      document.getElementById('product-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  }
+
+  function cancelProductForm() {
+    setShowAddForm(false);
+    setEditingProduct(null);
+    setProductForm(EMPTY_PF);
   }
 
   // ── Derived ───────────────────────────────────────────────────────────────
@@ -1140,6 +1232,360 @@ export default function Admin() {
           <p className="text-center text-[#1e3a5f] text-xs pb-4 mt-4">الأسعار المحفوظة تظهر فوراً على صفحة المنيو الرئيسية في نفس المتصفح.</p>
         </section>
       </main>
+
+        <div className="border-t-2 border-[#1e3a5f]" />
+
+        {/* ══ PRODUCT MANAGEMENT SECTION ══ */}
+        <section id="product-form" className="pb-10">
+
+          {/* Section header */}
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-3">
+                <span className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-[#f97316] to-[#fb923c] shadow-[0_4px_16px_rgba(249,115,22,0.35)]">
+                  <Coffee className="w-5 h-5 text-white" />
+                </span>
+                إدارة المنتجات
+              </h1>
+              <p className="text-[#64748b] text-sm font-medium mt-1">
+                أضف أو عدّل أو احذف منتجات المنيو — التغييرات تظهر فوراً للعملاء.
+              </p>
+            </div>
+            <button
+              onClick={() => { if (showAddForm && !editingProduct) { cancelProductForm(); } else { cancelProductForm(); setShowAddForm(true); } }}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#f97316] to-[#fb923c] text-white font-black text-sm shadow-[0_4px_16px_rgba(249,115,22,0.35)] hover:shadow-[0_6px_24px_rgba(249,115,22,0.5)] hover:-translate-y-0.5 active:scale-95 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              {showAddForm && !editingProduct ? 'إلغاء' : 'إضافة منتج جديد'}
+            </button>
+          </div>
+
+          {/* ── Add / Edit Form ── */}
+          <AnimatePresence>
+            {showAddForm && (
+              <motion.div
+                initial={{ opacity: 0, y: -16, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -12, scale: 0.97 }}
+                transition={{ duration: 0.25 }}
+                className="mb-8 bg-[#f0f9ff] border-2 border-[#bae6fd] rounded-3xl overflow-hidden shadow-[0_8px_32px_rgba(56,189,248,0.15)]"
+              >
+                {/* Form header */}
+                <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-gradient-to-l from-[#e0f2fe] to-[#f0f9ff] border-b-2 border-[#bae6fd]">
+                  <div className="flex items-center gap-2">
+                    {editingProduct
+                      ? <Pencil className="w-4 h-4 text-[#0369a1]" />
+                      : <Plus className="w-4 h-4 text-[#0369a1]" />}
+                    <span className="font-black text-[#0369a1] text-base">
+                      {editingProduct ? `تعديل: ${editingProduct.nameAr}` : 'إضافة منتج جديد'}
+                    </span>
+                  </div>
+                  <button onClick={cancelProductForm} className="w-8 h-8 flex items-center justify-center rounded-full bg-[#e0f2fe] text-[#64748b] hover:bg-red-100 hover:text-red-500 transition-colors">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={saveProduct} className="p-5 sm:p-6 space-y-5">
+                  {/* Row 1: Arabic name + English name */}
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-black text-[#0c2d4a]">
+                        الاسم بالعربية <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={productForm.nameAr}
+                        onChange={e => setProductForm(f => ({ ...f, nameAr: e.target.value }))}
+                        placeholder="مثال: لاتيه بالماتشا"
+                        className="w-full px-4 py-3 rounded-xl bg-white border-2 border-[#bae6fd] text-[#0c2d4a] font-semibold placeholder:text-[#94a3b8] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-black text-[#0c2d4a]">الاسم بالإنجليزية</label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={productForm.nameEn}
+                        onChange={e => setProductForm(f => ({ ...f, nameEn: e.target.value }))}
+                        placeholder="e.g. Matcha Latte"
+                        className="w-full px-4 py-3 rounded-xl bg-white border-2 border-[#bae6fd] text-[#0c2d4a] font-semibold placeholder:text-[#94a3b8] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all text-left"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Row 2: Arabic description + English description */}
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-black text-[#0c2d4a]">الوصف بالعربية</label>
+                      <textarea
+                        rows={2}
+                        value={productForm.descriptionAr}
+                        onChange={e => setProductForm(f => ({ ...f, descriptionAr: e.target.value }))}
+                        placeholder="وصف مختصر للمنتج"
+                        className="w-full px-4 py-3 rounded-xl bg-white border-2 border-[#bae6fd] text-[#0c2d4a] font-semibold placeholder:text-[#94a3b8] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all resize-none"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-black text-[#0c2d4a]">الوصف بالإنجليزية</label>
+                      <textarea
+                        dir="ltr"
+                        rows={2}
+                        value={productForm.descriptionEn}
+                        onChange={e => setProductForm(f => ({ ...f, descriptionEn: e.target.value }))}
+                        placeholder="Short product description"
+                        className="w-full px-4 py-3 rounded-xl bg-white border-2 border-[#bae6fd] text-[#0c2d4a] font-semibold placeholder:text-[#94a3b8] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all resize-none text-left"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Row 3: Price + Category */}
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-black text-[#0c2d4a]">
+                        السعر (ج.م) <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min={1}
+                          value={productForm.price}
+                          onChange={e => setProductForm(f => ({ ...f, price: e.target.value }))}
+                          placeholder="0"
+                          className="w-full px-4 py-3 pl-14 rounded-xl bg-white border-2 border-[#bae6fd] text-[#0c2d4a] font-black placeholder:text-[#94a3b8] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all"
+                        />
+                        <span className="absolute top-1/2 -translate-y-1/2 left-4 text-[#64748b] text-sm font-black pointer-events-none">ج.م</span>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-sm font-black text-[#0c2d4a]">
+                        الفئة <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={productForm.category}
+                        onChange={e => setProductForm(f => ({ ...f, category: e.target.value }))}
+                        className="w-full px-4 py-3 rounded-xl bg-white border-2 border-[#bae6fd] text-[#0c2d4a] font-semibold focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all appearance-none cursor-pointer"
+                      >
+                        {PRODUCT_CATEGORIES.map(cat => (
+                          <option key={cat.ar} value={cat.ar}>{cat.ar} — {cat.en}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Row 4: Image URL */}
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-black text-[#0c2d4a]">رابط الصورة (Image URL)</label>
+                    <input
+                      type="url"
+                      dir="ltr"
+                      value={productForm.imageUrl}
+                      onChange={e => setProductForm(f => ({ ...f, imageUrl: e.target.value }))}
+                      placeholder="https://example.com/image.jpg"
+                      className="w-full px-4 py-3 rounded-xl bg-white border-2 border-[#bae6fd] text-[#0c2d4a] font-semibold placeholder:text-[#94a3b8] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all text-left"
+                    />
+                    {productForm.imageUrl && (
+                      <div className="flex items-center gap-3 pt-1">
+                        <img src={productForm.imageUrl} alt="معاينة" className="w-14 h-14 rounded-xl object-cover border-2 border-[#bae6fd] shadow" onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                        <span className="text-xs text-[#0ea5e9] font-semibold">معاينة الصورة</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex gap-3 pt-1">
+                    <button
+                      type="submit"
+                      disabled={savingProduct}
+                      className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-black text-base shadow-[0_4px_20px_rgba(56,189,248,0.35)] hover:shadow-[0_6px_28px_rgba(56,189,248,0.5)] hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-70 disabled:pointer-events-none"
+                    >
+                      {savingProduct
+                        ? <><Loader2 className="w-5 h-5 animate-spin" />{editingProduct ? 'جاري الحفظ…' : 'جاري الإضافة…'}</>
+                        : editingProduct
+                          ? <><Save className="w-5 h-5" />حفظ التعديلات</>
+                          : <><Plus className="w-5 h-5" />إضافة المنتج</>
+                      }
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelProductForm}
+                      className="px-6 py-3.5 rounded-2xl bg-white border-2 border-[#bae6fd] text-[#64748b] font-bold hover:border-red-300 hover:text-red-500 active:scale-95 transition-all"
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                </form>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* ── Products list ── */}
+          {productsLoading ? (
+            <div className="flex items-center justify-center py-16 gap-3 text-[#475569]">
+              <Loader2 className="w-6 h-6 animate-spin text-[#f97316]" />
+              <span className="font-semibold">جاري تحميل المنتجات…</span>
+            </div>
+          ) : products.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center gap-4 bg-[#f0f9ff] rounded-3xl border-2 border-dashed border-[#bae6fd]">
+              <div className="w-16 h-16 rounded-2xl bg-white border-2 border-[#bae6fd] flex items-center justify-center shadow">
+                <Coffee className="w-7 h-7 text-[#38bdf8]" />
+              </div>
+              <p className="text-[#0369a1] font-black text-lg">لا توجد منتجات بعد</p>
+              <p className="text-[#64748b] text-sm">اضغط «إضافة منتج جديد» لإضافة أول منتج في المنيو</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {/* Group by category */}
+              {PRODUCT_CATEGORIES.map(cat => {
+                const catProducts = products.filter(p => p.category === cat.ar);
+                if (catProducts.length === 0) return null;
+                return (
+                  <div key={cat.ar} className="bg-[#f0f9ff] border-2 border-[#bae6fd] rounded-3xl overflow-hidden shadow-[0_4px_16px_rgba(56,189,248,0.1)]">
+                    {/* Category header */}
+                    <div className="flex items-center gap-3 px-5 sm:px-6 py-3.5 bg-gradient-to-l from-[#e0f2fe] to-[#f0f9ff] border-b-2 border-[#bae6fd]">
+                      <div className="w-2 h-6 rounded-full bg-gradient-to-b from-[#38bdf8] to-[#0369a1]" />
+                      <h2 className="text-base font-black text-[#0369a1]">{cat.ar}</h2>
+                      <span className="text-xs font-bold text-[#38bdf8] bg-white border border-[#bae6fd] px-2 py-0.5 rounded-full mr-auto">{cat.en}</span>
+                      <span className="text-xs font-bold text-[#64748b] bg-white border border-[#e0f2fe] px-2 py-0.5 rounded-full">{catProducts.length} منتج</span>
+                    </div>
+
+                    {/* Product rows */}
+                    <div className="divide-y divide-[#e0f2fe]">
+                      {catProducts.map(product => (
+                        <motion.div
+                          key={product.id}
+                          layout
+                          className={`flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3.5 transition-all ${!product.inStock ? 'opacity-60' : ''}`}
+                        >
+                          {/* Image */}
+                          <div className="flex-shrink-0">
+                            {product.imageUrl ? (
+                              <img
+                                src={product.imageUrl}
+                                alt={product.nameAr}
+                                className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-[#bae6fd] shadow"
+                                onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                              />
+                            ) : (
+                              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#e0f2fe] to-[#cffafe] border-2 border-[#bae6fd] flex items-center justify-center">
+                                <Coffee className="w-6 h-6 text-[#38bdf8]" />
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Info */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-black text-[#0c2d4a] text-sm sm:text-base truncate">{product.nameAr}</p>
+                              {!product.inStock && (
+                                <span className="text-[10px] font-black text-red-500 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full whitespace-nowrap">نفد المخزون</span>
+                              )}
+                            </div>
+                            {product.nameEn && (
+                              <p className="text-[#0ea5e9] text-xs font-semibold truncate" dir="ltr">{product.nameEn}</p>
+                            )}
+                            <p className="text-[#0369a1] font-black text-sm mt-0.5">{product.price} <span className="text-xs font-bold">ج.م</span></p>
+                          </div>
+
+                          {/* Controls */}
+                          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+
+                            {/* Stock toggle */}
+                            <button
+                              onClick={() => toggleStock(product)}
+                              disabled={togglingStockId === product.id}
+                              title={product.inStock ? 'تحديد كـ «نفد المخزون»' : 'تحديد كـ «متوفر»'}
+                              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-black border-2 transition-all active:scale-95 whitespace-nowrap disabled:opacity-60 ${
+                                product.inStock
+                                  ? 'bg-[#d1fae5] border-[#6ee7b7] text-[#059669] hover:bg-[#bbf7d0]'
+                                  : 'bg-red-50 border-red-200 text-red-500 hover:bg-red-100'
+                              }`}
+                            >
+                              {togglingStockId === product.id
+                                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                : product.inStock
+                                  ? <><Check className="w-3.5 h-3.5" /><span className="hidden sm:inline">متوفر</span></>
+                                  : <><X className="w-3.5 h-3.5" /><span className="hidden sm:inline">نفد</span></>
+                              }
+                            </button>
+
+                            {/* Edit */}
+                            <button
+                              onClick={() => startEdit(product)}
+                              title="تعديل المنتج"
+                              className="flex items-center justify-center w-9 h-9 rounded-xl bg-[#e0f2fe] border-2 border-[#bae6fd] text-[#0369a1] hover:bg-[#38bdf8] hover:text-white hover:border-[#38bdf8] active:scale-95 transition-all"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+
+                            {/* Delete */}
+                            {deleteConfirmId === product.id ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  onClick={() => deleteProduct(product.id)}
+                                  className="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-red-500 text-white text-xs font-black hover:bg-red-600 active:scale-95 transition-all whitespace-nowrap"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span className="hidden sm:inline">تأكيد</span>
+                                </button>
+                                <button
+                                  onClick={() => setDeleteConfirmId(null)}
+                                  className="flex items-center justify-center w-8 h-8 rounded-xl bg-white border-2 border-[#bae6fd] text-[#64748b] hover:border-[#94a3b8] active:scale-95 transition-all"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => setDeleteConfirmId(product.id)}
+                                title="حذف المنتج"
+                                className="flex items-center justify-center w-9 h-9 rounded-xl bg-red-50 border-2 border-red-200 text-red-400 hover:bg-red-500 hover:text-white hover:border-red-500 active:scale-95 transition-all"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Products in unlisted categories */}
+              {(() => {
+                const knownCats = new Set(PRODUCT_CATEGORIES.map(c => c.ar));
+                const other = products.filter(p => !knownCats.has(p.category));
+                if (!other.length) return null;
+                return (
+                  <div className="bg-[#f0f9ff] border-2 border-[#bae6fd] rounded-3xl overflow-hidden">
+                    <div className="flex items-center gap-3 px-5 sm:px-6 py-3.5 bg-gradient-to-l from-[#e0f2fe] to-[#f0f9ff] border-b-2 border-[#bae6fd]">
+                      <div className="w-2 h-6 rounded-full bg-gradient-to-b from-[#a78bfa] to-[#7c3aed]" />
+                      <h2 className="text-base font-black text-[#0369a1]">أخرى</h2>
+                    </div>
+                    <div className="divide-y divide-[#e0f2fe]">
+                      {other.map(product => (
+                        <div key={product.id} className="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3.5">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-black text-[#0c2d4a] text-sm">{product.nameAr}</p>
+                            <p className="text-[#64748b] text-xs">{product.category} · {product.price} ج.م</p>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                            <button onClick={() => startEdit(product)} className="flex items-center justify-center w-9 h-9 rounded-xl bg-[#e0f2fe] border-2 border-[#bae6fd] text-[#0369a1] hover:bg-[#38bdf8] hover:text-white hover:border-[#38bdf8] active:scale-95 transition-all">
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button onClick={() => setDeleteConfirmId(product.id)} className="flex items-center justify-center w-9 h-9 rounded-xl bg-red-50 border-2 border-red-200 text-red-400 hover:bg-red-500 hover:text-white hover:border-red-500 active:scale-95 transition-all">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </section>
 
       {/* ── Toast stack ── */}
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col-reverse gap-2 w-full max-w-sm px-4 pointer-events-none">
