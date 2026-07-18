@@ -3,6 +3,7 @@ import { motion, useScroll, useTransform, useSpring, AnimatePresence } from 'fra
 import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, History, AlertCircle } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import AuthModal    from '@/components/AuthModal';
 import OrderHistory from '@/components/OrderHistory';
 
@@ -59,6 +60,9 @@ export default function Home() {
   const [form, setForm]               = useState({ name: '', phone: '', address: '' });
   const [formErrors, setFormErrors]   = useState<Record<string, string>>({});
   const [justAdded, setJustAdded]     = useState<string | null>(null);
+
+  // Language
+  const { isEn, toggleLang } = useLanguage();
 
   // Auth + UI overlays
   const { user, saveOrder }         = useAuth();
@@ -229,7 +233,15 @@ export default function Home() {
           {/* ── Right action group ── */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
 
-            {/* تم حذف زرار الإدارة من هنا بنجاح لعدم رؤيته من قبل الزبائن */}
+            {/* Language switcher — always visible */}
+            <button
+              onClick={toggleLang}
+              className="flex items-center gap-1 px-3 sm:px-4 py-2 rounded-full font-black text-sm sm:text-base border-2 border-[#f97316] bg-[#fff7ed] text-[#c2410c] hover:bg-[#f97316] hover:text-white transition-all active:scale-95 shadow-sm hover:shadow-[0_4px_14px_rgba(249,115,22,0.35)] whitespace-nowrap"
+              aria-label="Switch language"
+            >
+              <span className="text-base leading-none">{isEn ? '🌐' : '🌐'}</span>
+              <span>{isEn ? 'العربية' : 'English'}</span>
+            </button>
 
             {/* Auth button */}
             {user ? (
