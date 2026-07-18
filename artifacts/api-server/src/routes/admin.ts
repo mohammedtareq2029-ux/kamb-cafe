@@ -196,10 +196,12 @@ router.put("/settings", async (req, res) => {
   try {
     const {
       phone, phone2, address, locationUrl, instagramUrl, facebookUrl,
+      openTime, closeTime,
       busyMode, happyHourActive, happyHourDiscount, happyHourEndsAt,
     } = req.body as {
       phone?: string; phone2?: string; address?: string; locationUrl?: string;
       instagramUrl?: string; facebookUrl?: string;
+      openTime?: string; closeTime?: string;
       busyMode?: boolean; happyHourActive?: boolean;
       happyHourDiscount?: number; happyHourEndsAt?: string | null;
     };
@@ -212,6 +214,8 @@ router.put("/settings", async (req, res) => {
     if (locationUrl  !== undefined) updates.locationUrl  = locationUrl;
     if (instagramUrl !== undefined) updates.instagramUrl = instagramUrl;
     if (facebookUrl  !== undefined) updates.facebookUrl  = facebookUrl;
+    if (openTime     !== undefined) updates.openTime     = openTime;
+    if (closeTime    !== undefined) updates.closeTime    = closeTime;
     if (busyMode         !== undefined) updates.busyMode         = busyMode;
     if (happyHourActive  !== undefined) updates.happyHourActive  = happyHourActive;
     if (happyHourDiscount !== undefined) updates.happyHourDiscount = happyHourDiscount;

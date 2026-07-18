@@ -70,6 +70,23 @@ const EMPTY_PF: ProductForm = {
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+function fmt12h(t: string, isEn: boolean): string {
+  if (!t) return '';
+  const [hStr, mStr = '00'] = t.split(':');
+  let h = parseInt(hStr, 10);
+  const isPm = h >= 12;
+  if (h === 0) h = 12;
+  else if (h > 12) h -= 12;
+  const suffix = isEn ? (isPm ? 'PM' : 'AM') : (isPm ? 'م' : 'ص');
+  return `${h}:${mStr} ${suffix}`;
+}
+function formatHours(openTime: string, closeTime: string, isEn: boolean): string {
+  const o = fmt12h(openTime, isEn);
+  const c = fmt12h(closeTime, isEn);
+  if (!o && !c) return isEn ? 'Hours not set' : 'لم يُحدد بعد';
+  return isEn ? `Daily: ${o} – ${c}` : `يومياً: ${o} – ${c}`;
+}
+
 function buildDraftPrices(): Record<string, number> {
   const overrides = loadPriceOverrides();
   const draft: Record<string, number> = {};
@@ -454,8 +471,9 @@ export default function Admin() {
   type SettingsForm = {
     phone: string; phone2: string; address: string;
     locationUrl: string; instagramUrl: string; facebookUrl: string;
+    openTime: string; closeTime: string;
   };
-  const [settingsForm, setSettingsForm]       = useState<SettingsForm>({ phone: '', phone2: '', address: '', locationUrl: '', instagramUrl: '', facebookUrl: '' });
+  const [settingsForm, setSettingsForm]       = useState<SettingsForm>({ phone: '', phone2: '', address: '', locationUrl: '', instagramUrl: '', facebookUrl: '', openTime: '10:00', closeTime: '00:00' });
   const [settingsSaved, setSettingsSaved]     = useState<SettingsForm | null>(null);
   const [settingsDirty, setSettingsDirty]     = useState(false);
   const [settingsSaving, setSettingsSaving]   = useState(false);
@@ -533,6 +551,8 @@ export default function Admin() {
             locationUrl:  data.settings.locationUrl  ?? '',
             instagramUrl: data.settings.instagramUrl ?? '',
             facebookUrl:  data.settings.facebookUrl  ?? '',
+            openTime:     data.settings.openTime     ?? '10:00',
+            closeTime:    data.settings.closeTime    ?? '00:00',
           });
           setSettingsSaved(data.settings);
         }
@@ -1164,6 +1184,42 @@ export default function Admin() {
                     )}
                   </div>
                 </div>
+              </div>
+
+              {/* Opening Hours */}
+              <div className="px-5 sm:px-6 pb-4 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-black text-[#94a3b8] mb-1">
+                  <Clock className="w-3.5 h-3.5 text-[#38bdf8]" />
+                  مواعيد العمل
+                </div>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-[#94a3b8]">وقت الفتح</label>
+                    <input
+                      type="time"
+                      dir="ltr"
+                      value={settingsForm.openTime}
+                      onChange={e => onSettingsChange('openTime', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.1)] transition-all text-left"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-[#94a3b8]">وقت الإغلاق</label>
+                    <input
+                      type="time"
+                      dir="ltr"
+                      value={settingsForm.closeTime}
+                      onChange={e => onSettingsChange('closeTime', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.1)] transition-all text-left"
+                    />
+                  </div>
+                </div>
+                {/* Live preview */}
+                {(settingsForm.openTime || settingsForm.closeTime) && (
+                  <p className="text-[#334155] text-xs font-medium pt-0.5">
+                    معاينة: {formatHours(settingsForm.openTime, settingsForm.closeTime, false)} &nbsp;/&nbsp; {formatHours(settingsForm.openTime, settingsForm.closeTime, true)}
+                  </p>
+                )}
               </div>
 
               {/* Save footer */}

@@ -33,6 +33,8 @@ export const kambSettings = pgTable("kamb_settings", {
   locationUrl:          text("location_url").notNull().default(""),
   instagramUrl:         text("instagram_url").notNull().default(""),
   facebookUrl:          text("facebook_url").notNull().default(""),
+  openTime:             text("open_time").notNull().default("10:00"),
+  closeTime:            text("close_time").notNull().default("00:00"),
   busyMode:             boolean("busy_mode").notNull().default(false),
   happyHourActive:      boolean("happy_hour_active").notNull().default(false),
   happyHourDiscount:    integer("happy_hour_discount").notNull().default(0),

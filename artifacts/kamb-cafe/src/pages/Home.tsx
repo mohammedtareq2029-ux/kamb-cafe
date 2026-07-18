@@ -39,6 +39,25 @@ const CATEGORY_EN_MAP: Record<string, string> = {
   'الحلويات':             'Desserts',
 };
 
+/** Convert a 24 h "HH:MM" string to a localised 12 h label */
+function fmt12h(t: string, isEn: boolean): string {
+  if (!t) return '';
+  const [hStr, mStr = '00'] = t.split(':');
+  let h = parseInt(hStr, 10);
+  const isPm = h >= 12;
+  if (h === 0) h = 12;
+  else if (h > 12) h -= 12;
+  const suffix = isEn ? (isPm ? 'PM' : 'AM') : (isPm ? 'م' : 'ص');
+  return `${h}:${mStr} ${suffix}`;
+}
+
+function formatHours(openTime: string, closeTime: string, isEn: boolean): string {
+  const o = fmt12h(openTime,  isEn);
+  const c = fmt12h(closeTime, isEn);
+  if (!o && !c) return isEn ? 'Hours not set' : 'لم يُحدد بعد';
+  return isEn ? `Daily\n${o} – ${c}` : `يومياً\n${o} – ${c}`;
+}
+
 function groupByCategory(products: DbProduct[], active: string): [string, DbProduct[]][] {
   let filtered = products;
   if (active !== 'الكل') {
@@ -110,6 +129,8 @@ export default function Home() {
     locationUrl: '',
     instagramUrl: '',
     facebookUrl: '',
+    openTime:  '10:00',
+    closeTime: '00:00',
   });
 
   const fetchSettings = useCallback(() => {
@@ -645,7 +666,9 @@ export default function Home() {
                   <Clock className="w-7 h-7 text-[#0369a1]" />
                 </div>
                 <h3 className="text-lg font-black text-[#0c2d4a]">{isEn ? 'Working Hours' : 'مواعيد العمل'}</h3>
-                <p className="text-[#0369a1] font-semibold leading-relaxed">{isEn ? <>Daily 8 AM<br />until Midnight</> : <>يومياً من 8 صباحاً<br />حتى 12 منتصف الليل</>}</p>
+                <p className="text-[#0369a1] font-semibold leading-relaxed whitespace-pre-line">
+                  {formatHours(settings.openTime, settings.closeTime, isEn)}
+                </p>
               </div>
 
               <div className="flex flex-col items-center text-center space-y-3">
