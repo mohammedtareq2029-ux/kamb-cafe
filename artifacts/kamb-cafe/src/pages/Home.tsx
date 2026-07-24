@@ -107,7 +107,7 @@ export default function Home() {
   const { isEn, toggleLang } = useLanguage();
 
   // Auth + UI overlays
-  const { user, saveOrder }         = useAuth();
+  const { user }         = useAuth();
   const [authOpen,    setAuthOpen]  = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -116,16 +116,15 @@ export default function Home() {
   const [menuLoading, setMenuLoading] = useState(true);
 
   const fetchMenu = useCallback(() => {
-    fetch(`/api/menu?t=${Date.now()}`)
+    fetch(`/api/menu?v=${Date.now()}`)
       .then(r => r.json())
       .then(d => { if (d.products) setDbProducts(d.products); })
       .catch(() => {})
       .finally(() => setMenuLoading(false));
-  }, []); // setters are stable — no deps needed
+  }, []);
 
   useEffect(() => {
     fetchMenu();
-    // Refresh every 60 s so stock changes appear without a hard reload
     const iv = setInterval(fetchMenu, 60_000);
     return () => clearInterval(iv);
   }, [fetchMenu]);
@@ -151,7 +150,7 @@ export default function Home() {
 
   useEffect(() => {
     fetchSettings();
-    const iv = setInterval(fetchSettings, 60_000); // align with menu poll cadence
+    const iv = setInterval(fetchSettings, 60_000);
     return () => clearInterval(iv);
   }, [fetchSettings]);
 
@@ -192,7 +191,6 @@ export default function Home() {
     setCart(prev => prev.filter(c => c.name !== name));
   }, []);
 
-  // Persist cart to localStorage whenever it changes
   useEffect(() => {
     try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* private browsing */ }
   }, [cart]);
@@ -242,8 +240,6 @@ export default function Home() {
         throw new Error(data.error ?? 'حدث خطأ، حاول مرة أخرى');
       }
       const data = await res.json();
-      // Persist the order ID so the status-polling effect can track it,
-      // even after a page refresh.
       if (data.order?.id) {
         const payload = JSON.stringify({ id: data.order.id });
         try { localStorage.setItem(ORDER_KEY, payload); } catch { /* private browsing */ }
@@ -265,14 +261,12 @@ export default function Home() {
     setTimeout(() => setCheckoutStep('cart'), 350);
   }, []);
 
-  // Dismiss the order-status notification and stop tracking
   const dismissOrderNotif = useCallback(() => {
     setOrderNotif(null);
     setTrackedOrderId(null);
     try { localStorage.removeItem(ORDER_KEY); } catch { /* private browsing */ }
   }, []);
 
-  // Poll the order status every 5 s while there is an active tracked order
   useEffect(() => {
     if (!trackedOrderId) return;
     let cancelled = false;
@@ -289,15 +283,14 @@ export default function Home() {
             try { localStorage.removeItem(ORDER_KEY); } catch { /* */ }
           }
         }
-      } catch { /* network hiccup — will retry */ }
+      } catch { /* network hiccup */ }
     }
 
-    checkStatus(); // immediate first check
+    checkStatus();
     const iv = setInterval(checkStatus, 5_000);
     return () => { cancelled = true; clearInterval(iv); };
   }, [trackedOrderId]);
 
-  // Memoized so category switching never re-filters on unrelated state changes
   const filtered = useMemo(
     () => groupByCategory(dbProducts, activeFilter),
     [dbProducts, activeFilter],
@@ -313,23 +306,19 @@ export default function Home() {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-2">
 
-          {/* ── Logo ── */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <span className="text-xl sm:text-2xl">☕</span>
             <span className="text-lg sm:text-2xl font-black text-[#0369a1] tracking-widest">KAMB</span>
           </div>
 
-          {/* ── Centre nav (hidden on mobile) ── */}
           <nav className="hidden md:flex items-center gap-5 text-base font-bold">
             <button onClick={() => scrollToSection('home')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">{isEn ? 'Home' : 'الرئيسية'}</button>
             <button onClick={() => scrollToSection('menu')}    className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">{isEn ? 'Menu' : 'المنيو'}</button>
             <button onClick={() => scrollToSection('contact')} className="text-[#0ea5e9] hover:text-[#0369a1] transition-colors whitespace-nowrap">{isEn ? 'Branches & Contact' : 'فروعنا والتواصل'}</button>
           </nav>
 
-          {/* ── Right action group ── */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
 
-            {/* Language switcher — always visible */}
             <button
               onClick={toggleLang}
               className="flex items-center justify-center w-14 py-2 rounded-full font-black text-sm tracking-wide border-2 border-[#f97316] bg-[#fff7ed] text-[#c2410c] hover:bg-[#f97316] hover:text-white transition-all active:scale-95 shadow-sm hover:shadow-[0_4px_14px_rgba(249,115,22,0.35)]"
@@ -338,7 +327,6 @@ export default function Home() {
               {isEn ? 'AR' : 'EN'}
             </button>
 
-            {/* Auth button */}
             {user ? (
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
@@ -362,7 +350,6 @@ export default function Home() {
               </button>
             )}
 
-            {/* Cart button */}
             <button
               onClick={openCart}
               className="relative flex items-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#0ea5e9] text-white font-bold shadow-md hover:shadow-[0_4px_16px_rgba(56,189,248,0.4)] hover:-translate-y-0.5 transition-all active:scale-95"
@@ -397,21 +384,18 @@ export default function Home() {
 
         <div className="relative z-10 text-center px-6 max-w-5xl mx-auto mt-20 sm:mt-28">
 
-          {/* ── KAMB Premium Logo ── */}
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
             className="flex flex-col items-center justify-center gap-2 mb-6"
           >
-            {/* Decorative top line */}
             <div className="flex items-center gap-3 w-full justify-center">
               <span className="flex-1 max-w-[60px] sm:max-w-[100px] h-px bg-gradient-to-r from-transparent to-[#38bdf8]/70 rounded-full" />
               <span className="text-[#7dd3fc] text-xs font-bold tracking-[0.35em] uppercase opacity-90">est. 2024</span>
               <span className="flex-1 max-w-[60px] sm:max-w-[100px] h-px bg-gradient-to-l from-transparent to-[#38bdf8]/70 rounded-full" />
             </div>
 
-            {/* KAMB wordmark */}
             <h2
               className="text-[clamp(4rem,18vw,10rem)] font-black tracking-[0.18em] leading-none select-none"
               style={{
@@ -426,7 +410,6 @@ export default function Home() {
               KAMB
             </h2>
 
-            {/* Subtitle tag */}
             <div className="flex items-center gap-2">
               <span className="w-5 h-px bg-[#38bdf8]/60" />
               <span className="text-[#bae6fd] text-[0.65rem] sm:text-xs font-bold tracking-[0.3em] uppercase">Summer Café</span>
@@ -486,7 +469,6 @@ export default function Home() {
       <section id="menu" className="py-24 px-6 w-full">
         <div className="max-w-6xl mx-auto">
 
-          {/* Section heading */}
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -501,7 +483,6 @@ export default function Home() {
             </h2>
           </motion.div>
 
-          {/* Filter buttons */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -539,7 +520,6 @@ export default function Home() {
             })}
           </motion.div>
 
-          {/* Menu cards */}
           {menuLoading && dbProducts.length === 0 ? (
             <div className="flex justify-center items-center py-20 gap-3 text-[#0ea5e9]">
               <svg className="animate-spin w-7 h-7" fill="none" viewBox="0 0 24 24">
@@ -587,7 +567,6 @@ export default function Home() {
                               outStock ? 'opacity-55' : 'group hover:bg-[#e0f2fe]/50'
                             }`}
                           >
-                            {/* Image */}
                             {item.imageUrl ? (
                               <img
                                 src={item.imageUrl}
@@ -606,12 +585,10 @@ export default function Home() {
                               </div>
                             )}
 
-                            {/* Name + subtitle + description */}
                             <div className="flex-1 min-w-0">
                               <p className="text-[#0c2d4a] font-bold text-sm sm:text-base leading-snug group-hover:text-[#0369a1] transition-colors truncate">
                                 {isEn && item.nameEn ? item.nameEn : item.nameAr}
                               </p>
-                              {/* Show the other-language name as a subtitle */}
                               {isEn
                                 ? item.nameAr && <p className="text-[#0ea5e9] text-xs font-semibold opacity-70 truncate">{item.nameAr}</p>
                                 : item.nameEn && <p className="text-[#0ea5e9] text-xs font-semibold opacity-70 truncate" dir="ltr">{item.nameEn}</p>
@@ -622,19 +599,16 @@ export default function Home() {
                               }
                             </div>
 
-                            {/* Out of stock badge */}
                             {outStock && (
                               <span className="flex-shrink-0 text-[10px] font-black text-red-400 bg-red-50 border border-red-200 px-2 py-1 rounded-full whitespace-nowrap">
                                 {isEn ? 'Out of Stock' : 'نفد المخزون'}
                               </span>
                             )}
 
-                            {/* Price */}
                             <span className="text-[#0369a1] font-black text-base sm:text-lg whitespace-nowrap flex-shrink-0">
                               {item.price}<span className="text-xs font-bold ms-0.5">ج.م</span>
                             </span>
 
-                            {/* Add to cart button */}
                             <motion.button
                               whileTap={outStock ? {} : { scale: 0.88 }}
                               onClick={() => addToCart(item)}
@@ -765,9 +739,7 @@ export default function Home() {
         <p className="font-bold text-lg tracking-wide">{isEn ? 'All rights reserved © KAMB Cafe 2026' : 'جميع الحقوق محفوظة © كامب كافيه 2026'}</p>
       </footer>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FLOATING CART BUTTON (mobile + desktop)
-       ═══════════════════════════════════════════════════════════════════════ */}
+      {/* FLOATING CART BUTTON */}
       <AnimatePresence>
         {cartCount > 0 && (
           <motion.button
@@ -794,13 +766,10 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          CART DRAWER — slides in from the right (RTL start)
-       ═══════════════════════════════════════════════════════════════════════ */}
+      {/* CART DRAWER */}
       <AnimatePresence>
         {cartOpen && (
           <>
-            {/* Backdrop */}
             <motion.div
               key="backdrop"
               initial={{ opacity: 0 }}
@@ -811,7 +780,6 @@ export default function Home() {
               className="fixed inset-0 z-50 bg-[#0c2d4a]/40 backdrop-blur-sm"
             />
 
-            {/* Drawer panel */}
             <motion.div
               key="drawer"
               initial={{ x: '100%' }}
@@ -820,7 +788,6 @@ export default function Home() {
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
               className="fixed top-0 right-0 z-50 h-full w-full sm:w-[420px] bg-white shadow-[-12px_0_60px_rgba(12,45,74,0.15)] flex flex-col"
             >
-              {/* ── Drawer header ── */}
               <div className="flex items-center justify-between px-6 py-5 border-b border-[#e0f2fe] bg-gradient-to-l from-[#e0f2fe] to-white flex-shrink-0">
                 <div className="flex items-center gap-3">
                   {checkoutStep === 'form' && (
@@ -845,7 +812,6 @@ export default function Home() {
                 </button>
               </div>
 
-              {/* ── STEP: Cart items ── */}
               <AnimatePresence mode="wait">
                 {checkoutStep === 'cart' && (
                   <motion.div
@@ -856,7 +822,6 @@ export default function Home() {
                     transition={{ duration: 0.22 }}
                     className="flex flex-col flex-1 min-h-0"
                   >
-                    {/* Items list */}
                     <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
                       {cart.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-48 text-center gap-3">
@@ -875,12 +840,10 @@ export default function Home() {
                               exit={{ opacity: 0, x: 60, transition: { duration: 0.2 } }}
                               className="flex items-center gap-3 p-3 rounded-2xl bg-[#f0f9ff] border border-[#e0f2fe]"
                             >
-                              {/* Item colour chip */}
                               <div className="w-10 h-10 flex-shrink-0 rounded-xl bg-gradient-to-br from-[#bae6fd] to-[#cffafe] flex items-center justify-center">
                                 <span className="text-lg">☕</span>
                               </div>
 
-                              {/* Name + price */}
                               <div className="flex-1 min-w-0">
                                 <p className="font-bold text-[#0c2d4a] text-sm leading-tight truncate">{item.name}</p>
                                 <p className="text-[#0369a1] font-black text-base mt-0.5">
@@ -889,7 +852,6 @@ export default function Home() {
                                 </p>
                               </div>
 
-                              {/* Qty controls */}
                               <div className="flex items-center gap-1.5 flex-shrink-0">
                                 <button
                                   onClick={() => updateQty(item.name, -1)}
@@ -906,7 +868,6 @@ export default function Home() {
                                 </button>
                               </div>
 
-                              {/* Remove */}
                               <button
                                 onClick={() => removeFromCart(item.name)}
                                 className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-red-50 text-[#94a3b8] hover:text-red-400 transition-colors active:scale-90 flex-shrink-0"
@@ -919,7 +880,6 @@ export default function Home() {
                       )}
                     </div>
 
-                    {/* Cart footer */}
                     {cart.length > 0 && (
                       <div className="px-6 py-5 border-t border-[#e0f2fe] bg-gradient-to-t from-white to-[#f8fcff] flex-shrink-0 space-y-4">
                         <div className="flex items-center justify-between">
@@ -938,14 +898,13 @@ export default function Home() {
                           onClick={clearCart}
                           className="w-full py-2.5 rounded-xl text-[#94a3b8] text-sm font-semibold hover:text-red-400 hover:bg-red-50 transition-colors"
                         >
-                          معاينة السلة
+                          تفراغ السلة
                         </button>
                       </div>
                     )}
                   </motion.div>
                 )}
 
-                {/* ── STEP: Delivery form ── */}
                 {checkoutStep === 'form' && (
                   <motion.form
                     key="form-step"
@@ -958,8 +917,6 @@ export default function Home() {
                     className="flex flex-col flex-1 min-h-0"
                   >
                     <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-
-                      {/* Order summary mini */}
                       <div className="p-4 rounded-2xl bg-[#f0f9ff] border border-[#bae6fd] space-y-2">
                         <p className="text-xs font-bold text-[#0369a1] uppercase tracking-wide mb-2">ملخص طلبك</p>
                         {cart.map(i => (
@@ -974,7 +931,6 @@ export default function Home() {
                         </div>
                       </div>
 
-                      {/* Name field */}
                       <div className="space-y-1.5">
                         <label className="block text-sm font-bold text-[#0c2d4a]">الاسم الكريم *</label>
                         <input
@@ -987,7 +943,6 @@ export default function Home() {
                         {formErrors.name && <p className="text-red-400 text-xs font-semibold">{formErrors.name}</p>}
                       </div>
 
-                      {/* Phone field */}
                       <div className="space-y-1.5">
                         <label className="block text-sm font-bold text-[#0c2d4a]">رقم الهاتف *</label>
                         <input
@@ -1001,7 +956,6 @@ export default function Home() {
                         {formErrors.phone && <p className="text-red-400 text-xs font-semibold">{formErrors.phone}</p>}
                       </div>
 
-                      {/* Address field */}
                       <div className="space-y-1.5">
                         <label className="block text-sm font-bold text-[#0c2d4a]">عنوان التوصيل *</label>
                         <textarea
@@ -1014,7 +968,6 @@ export default function Home() {
                         {formErrors.address && <p className="text-red-400 text-xs font-semibold">{formErrors.address}</p>}
                       </div>
 
-                      {/* Payment method — fixed Cash on Delivery */}
                       <div className="space-y-1.5">
                         <label className="block text-sm font-bold text-[#0c2d4a]">طريقة الدفع</label>
                         <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 border-[#34d399] bg-[#f0fdf4]">
@@ -1030,7 +983,6 @@ export default function Home() {
                       </div>
                     </div>
 
-                    {/* Form footer */}
                     <div className="px-6 py-5 border-t border-[#e0f2fe] bg-gradient-to-t from-white to-[#f8fcff] flex-shrink-0 space-y-3">
                       {submitError && (
                         <p className="text-red-500 text-sm font-semibold text-center bg-red-50 rounded-xl px-4 py-2.5 border border-red-200">
@@ -1060,7 +1012,6 @@ export default function Home() {
                   </motion.form>
                 )}
 
-                {/* ── STEP: Success ── */}
                 {checkoutStep === 'success' && (
                   <motion.div
                     key="success-step"
@@ -1105,27 +1056,19 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          AUTH MODAL
-       ═══════════════════════════════════════════════════════════════════════ */}
+      {/* AUTH MODAL */}
       <AnimatePresence>
         {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
       </AnimatePresence>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          ORDER HISTORY DRAWER
-       ═══════════════════════════════════════════════════════════════════════ */}
+      {/* ORDER HISTORY DRAWER */}
       <AnimatePresence>
         {historyOpen && <OrderHistory onClose={() => setHistoryOpen(false)} />}
       </AnimatePresence>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          ORDER STATUS NOTIFICATION POP-UP
-          Fires when the admin accepts or rejects the customer's last order.
-       ═══════════════════════════════════════════════════════════════════════ */}
+      {/* ORDER STATUS NOTIFICATION POP-UP */}
       <AnimatePresence>
         {orderNotif && (
-          /* Backdrop */
           <motion.div
             key="order-notif-backdrop"
             initial={{ opacity: 0 }}
@@ -1135,7 +1078,6 @@ export default function Home() {
             style={{ backgroundColor: 'rgba(12,45,74,0.55)', backdropFilter: 'blur(6px)' }}
             onClick={e => { if (e.target === e.currentTarget) dismissOrderNotif(); }}
           >
-            {/* Card */}
             <motion.div
               key="order-notif-card"
               initial={{ opacity: 0, y: 60, scale: 0.92 }}
@@ -1145,9 +1087,7 @@ export default function Home() {
               className="relative w-full max-w-sm rounded-3xl overflow-hidden shadow-[0_24px_64px_rgba(12,45,74,0.35)]"
             >
               {orderNotif === 'accepted' ? (
-                /* ── ACCEPTED ── */
                 <div className="bg-gradient-to-br from-[#f0fdf4] via-white to-[#e0f2fe] px-6 pt-8 pb-6 text-center space-y-4">
-                  {/* Animated ring */}
                   <div className="relative mx-auto w-24 h-24">
                     <motion.div
                       initial={{ scale: 0.6, opacity: 0 }}
@@ -1176,7 +1116,6 @@ export default function Home() {
                     </p>
                   </div>
 
-                  {/* Decorative summer stripe */}
                   <div className="flex gap-1 justify-center pt-1">
                     {['#38bdf8','#34d399','#fbbf24','#f97316','#38bdf8'].map((c, i) => (
                       <motion.div
@@ -1198,7 +1137,6 @@ export default function Home() {
                   </button>
                 </div>
               ) : (
-                /* ── REJECTED ── */
                 <div className="bg-gradient-to-br from-[#fff7ed] via-white to-[#f0f9ff] px-6 pt-8 pb-6 text-center space-y-4">
                   <motion.div
                     initial={{ scale: 0.6, opacity: 0 }}
@@ -1231,7 +1169,6 @@ export default function Home() {
                 </div>
               )}
 
-              {/* Close × button */}
               <button
                 onClick={dismissOrderNotif}
                 aria-label="Close"
