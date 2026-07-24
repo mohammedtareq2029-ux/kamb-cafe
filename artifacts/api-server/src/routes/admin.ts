@@ -3,11 +3,8 @@ import jwt from "jsonwebtoken";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
-import { db } from "@workspace/db";
-import { kambOrders, kambSettings, kambProducts } from "@workspace/db/schema";
+import { db, orders, shopSettings, products } from "@workspace/db";
 import { desc, gt, eq, asc } from "drizzle-orm";
-import { getOrCreateSettings } from "./settings";
-
 // ── Image upload storage ───────────────────────────────────────────────────────
 const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -29,7 +26,7 @@ const imageUpload = multer({
 
 const router = Router();
 
-// ── JWT secret — required; startup validation in index.ts ensures it exists ────
+// ── JWT secret ─────────────────────────────────────────────────────────────────
 function getSecret(): string {
   const secret = process.env.SESSION_SECRET;
   if (!secret) throw new Error("SESSION_SECRET is not set — cannot sign/verify tokens");
@@ -55,7 +52,6 @@ function checkRateLimit(ip: string): { allowed: boolean; retryAfter: number } {
   return { allowed: true, retryAfter: 0 };
 }
 
-// Purge stale entries once every 5 minutes to avoid unbounded growth
 setInterval(() => {
   const now = Date.now();
   for (const [ip, entry] of loginAttempts) {
@@ -63,9 +59,16 @@ setInterval(() => {
   }
 }, 300_000);
 
-// ── POST /api/admin/login  (no auth required — registered BEFORE middleware) ───
+// ── Helper to get or create settings ─────────────────────────────────────────
+async function getOrCreateSettings() {
+  const [existing] = await db.select().from(shopSettings).limit(1);
+  if (existing) return existing;
+  const [created] = await db.insert(shopSettings).values({}).returning();
+  return created;
+}
+
+// ── POST /api/admin/login ──────────────────────────────────────────────────────
 router.post("/login", async (req, res) => {
-  // Resolve client IP (works behind Replit proxy)
   const ip =
     (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim() ??
     req.socket?.remoteAddress ??
@@ -92,14 +95,13 @@ router.post("/login", async (req, res) => {
     return;
   }
 
-  // Success — clear rate limit so the admin isn't self-throttled
   loginAttempts.delete(ip);
 
   const token = jwt.sign({ role: "admin" }, getSecret(), { expiresIn: "8h" });
   res.json({ token });
 });
 
-// ── JWT admin middleware (applied AFTER login route) ───────────────────────────
+// ── JWT admin middleware ───────────────────────────────────────────────────────
 function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   const auth = req.headers.authorization;
   if (!auth?.startsWith("Bearer ")) {
@@ -115,7 +117,6 @@ function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   }
 }
 
-// All routes below this line require a valid admin JWT
 router.use(requireAdmin);
 
 // ── POST /api/admin/upload ────────────────────────────────────────────────────
@@ -130,14 +131,14 @@ router.post("/upload", imageUpload.single("image"), (req, res) => {
 // ── GET /api/admin/orders ─────────────────────────────────────────────────────
 router.get("/orders", async (req, res) => {
   try {
-    const orders = await db
+    const allOrders = await db
       .select()
-      .from(kambOrders)
-      .orderBy(desc(kambOrders.createdAt))
+      .from(orders)
+      .orderBy(desc(orders.createdAt))
       .limit(100);
-    res.json({ orders });
+    res.json({ orders: allOrders });
   } catch (err) {
-    req.log?.error(err, "admin fetch orders error");
+    (req as any).log?.error?.(err, "admin fetch orders error");
     res.status(500).json({ error: "خطأ في جلب الطلبات" });
   }
 });
@@ -146,14 +147,14 @@ router.get("/orders", async (req, res) => {
 router.get("/orders/poll", async (req, res) => {
   try {
     const since = isNaN(+(req.query.since as string)) ? 0 : +(req.query.since as string);
-    const orders = await db
+    const polledOrders = await db
       .select()
-      .from(kambOrders)
-      .where(gt(kambOrders.id, since))
-      .orderBy(desc(kambOrders.createdAt));
-    res.json({ orders });
+      .from(orders)
+      .where(gt(orders.id, since))
+      .orderBy(desc(orders.createdAt));
+    res.json({ orders: polledOrders });
   } catch (err) {
-    req.log?.error(err, "admin poll error");
+    (req as any).log?.error?.(err, "admin poll error");
     res.status(500).json({ error: "خطأ في الاستعلام" });
   }
 });
@@ -168,14 +169,14 @@ router.patch("/orders/:id", async (req, res) => {
       return;
     }
     const [updated] = await db
-      .update(kambOrders)
+      .update(orders)
       .set({ status: status! })
-      .where(eq(kambOrders.id, id))
+      .where(eq(orders.id, id))
       .returning();
     if (!updated) { res.status(404).json({ error: "الطلب غير موجود" }); return; }
     res.json({ order: updated });
   } catch (err) {
-    req.log?.error(err, "admin update order error");
+    (req as any).log?.error?.(err, "admin update order error");
     res.status(500).json({ error: "خطأ في تحديث الطلب" });
   }
 });
@@ -183,10 +184,10 @@ router.patch("/orders/:id", async (req, res) => {
 // ── GET /api/admin/settings ───────────────────────────────────────────────────
 router.get("/settings", async (req, res) => {
   try {
-    const settings = await getOrCreateSettings();
-    res.json({ settings });
+    const currentSettings = await getOrCreateSettings();
+    res.json({ settings: currentSettings });
   } catch (err) {
-    req.log?.error(err, "admin get settings error");
+    (req as any).log?.error?.(err, "admin get settings error");
     res.status(500).json({ error: "خطأ في جلب الإعدادات" });
   }
 });
@@ -197,17 +198,13 @@ router.put("/settings", async (req, res) => {
     const {
       phone, phone2, address, locationUrl, instagramUrl, facebookUrl,
       openTime, closeTime,
-      busyMode, happyHourActive, happyHourDiscount, happyHourEndsAt,
-    } = req.body as {
-      phone?: string; phone2?: string; address?: string; locationUrl?: string;
-      instagramUrl?: string; facebookUrl?: string;
-      openTime?: string; closeTime?: string;
-      busyMode?: boolean; happyHourActive?: boolean;
-      happyHourDiscount?: number; happyHourEndsAt?: string | null;
-    };
+    } = req.body as Partial<{
+      phone: string; phone2: string; address: string; locationUrl: string;
+      instagramUrl: string; facebookUrl: string; openTime: string; closeTime: string;
+    }>;
 
     const existing = await getOrCreateSettings();
-    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    const updates: Record<string, unknown> = {};
     if (phone        !== undefined) updates.phone        = phone;
     if (phone2       !== undefined) updates.phone2       = phone2;
     if (address      !== undefined) updates.address      = address;
@@ -216,21 +213,16 @@ router.put("/settings", async (req, res) => {
     if (facebookUrl  !== undefined) updates.facebookUrl  = facebookUrl;
     if (openTime     !== undefined) updates.openTime     = openTime;
     if (closeTime    !== undefined) updates.closeTime    = closeTime;
-    if (busyMode         !== undefined) updates.busyMode         = busyMode;
-    if (happyHourActive  !== undefined) updates.happyHourActive  = happyHourActive;
-    if (happyHourDiscount !== undefined) updates.happyHourDiscount = happyHourDiscount;
-    if (happyHourEndsAt !== undefined)
-      updates.happyHourEndsAt = happyHourEndsAt ? new Date(happyHourEndsAt) : null;
 
     const [updated] = await db
-      .update(kambSettings)
+      .update(shopSettings)
       .set(updates)
-      .where(eq(kambSettings.id, existing.id))
+      .where(eq(shopSettings.id, existing.id))
       .returning();
 
     res.json({ settings: updated });
   } catch (err) {
-    req.log?.error(err, "admin update settings error");
+    (req as any).log?.error?.(err, "admin update settings error");
     res.status(500).json({ error: "خطأ في حفظ الإعدادات" });
   }
 });
@@ -241,13 +233,13 @@ router.put("/settings", async (req, res) => {
 
 router.get("/products", async (req, res) => {
   try {
-    const products = await db
+    const allProducts = await db
       .select()
-      .from(kambProducts)
-      .orderBy(asc(kambProducts.category), asc(kambProducts.sortOrder), asc(kambProducts.id));
-    res.json({ products });
+      .from(products)
+      .orderBy(asc(products.category), asc(products.sortOrder), asc(products.id));
+    res.json({ products: allProducts });
   } catch (err) {
-    req.log?.error(err, "admin fetch products error");
+    (req as any).log?.error?.(err, "admin fetch products error");
     res.status(500).json({ error: "خطأ في جلب المنتجات" });
   }
 });
@@ -266,7 +258,7 @@ router.post("/products", async (req, res) => {
     if (!price || price <= 0) { res.status(400).json({ error: "السعر يجب أن يكون أكبر من صفر" }); return; }
     if (!category?.trim()) { res.status(400).json({ error: "الفئة مطلوبة" }); return; }
 
-    const [product] = await db.insert(kambProducts).values({
+    const [product] = await db.insert(products).values({
       nameAr: nameAr.trim(), nameEn: nameEn.trim(),
       descriptionAr: descriptionAr.trim(), descriptionEn: descriptionEn.trim(),
       price, category: category.trim(), imageUrl: imageUrl.trim(), inStock, sortOrder,
@@ -274,7 +266,7 @@ router.post("/products", async (req, res) => {
 
     res.status(201).json({ product });
   } catch (err) {
-    req.log?.error(err, "admin create product error");
+    (req as any).log?.error?.(err, "admin create product error");
     res.status(500).json({ error: "خطأ في إضافة المنتج" });
   }
 });
@@ -309,11 +301,11 @@ router.put("/products/:id", async (req, res) => {
     if (sortOrder     !== undefined) updates.sortOrder     = sortOrder;
 
     const [updated] = await db
-      .update(kambProducts).set(updates).where(eq(kambProducts.id, id)).returning();
+      .update(products).set(updates).where(eq(products.id, id)).returning();
     if (!updated) { res.status(404).json({ error: "المنتج غير موجود" }); return; }
     res.json({ product: updated });
   } catch (err) {
-    req.log?.error(err, "admin update product error");
+    (req as any).log?.error?.(err, "admin update product error");
     res.status(500).json({ error: "خطأ في تحديث المنتج" });
   }
 });
@@ -326,11 +318,11 @@ router.patch("/products/:id/stock", async (req, res) => {
       res.status(400).json({ error: "قيمة المخزون يجب أن تكون true أو false" }); return;
     }
     const [updated] = await db
-      .update(kambProducts).set({ inStock }).where(eq(kambProducts.id, id)).returning();
+      .update(products).set({ inStock }).where(eq(products.id, id)).returning();
     if (!updated) { res.status(404).json({ error: "المنتج غير موجود" }); return; }
     res.json({ product: updated });
   } catch (err) {
-    req.log?.error(err, "admin toggle stock error");
+    (req as any).log?.error?.(err, "admin toggle stock error");
     res.status(500).json({ error: "خطأ في تحديث المخزون" });
   }
 });
@@ -339,11 +331,11 @@ router.delete("/products/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const [deleted] = await db
-      .delete(kambProducts).where(eq(kambProducts.id, id)).returning();
+      .delete(products).where(eq(products.id, id)).returning();
     if (!deleted) { res.status(404).json({ error: "المنتج غير موجود" }); return; }
     res.json({ success: true });
   } catch (err) {
-    req.log?.error(err, "admin delete product error");
+    (req as any).log?.error?.(err, "admin delete product error");
     res.status(500).json({ error: "خطأ في حذف المنتج" });
   }
 });

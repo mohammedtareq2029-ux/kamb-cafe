@@ -1,29 +1,50 @@
 import { Router } from "express";
-import { db } from "@workspace/db";
-import { kambSettings } from "@workspace/db/schema";
+import { db, shopSettings } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const router = Router();
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-async function getOrCreateSettings() {
-  const rows = await db.select().from(kambSettings).limit(1);
-  if (rows.length > 0) return rows[0];
-  // Seed the default row on first access
-  const [row] = await db.insert(kambSettings).values({}).returning();
-  return row;
-}
-
-// ── GET /api/settings — public ────────────────────────────────────────────────
-router.get("/", async (req, res) => {
+// GET /api/settings
+router.get("/settings", async (_req, res) => {
   try {
-    const settings = await getOrCreateSettings();
-    res.json({ settings });
+    const [currentSettings] = await db.select().from(shopSettings).limit(1);
+    res.json({ settings: currentSettings || {} });
   } catch (err) {
-    req.log?.error(err, "fetch settings error");
-    res.status(500).json({ error: "خطأ في جلب الإعدادات" });
+    res.status(500).json({ error: "فشل في جلب الإعدادات" });
   }
 });
 
-export { getOrCreateSettings };
+// PATCH /api/settings
+router.patch("/settings", async (req, res) => {
+  try {
+    const {
+      phone, phone2, address, locationUrl, instagramUrl, facebookUrl,
+      openTime, closeTime, busyMode, happyHourActive, happyHourDiscount,
+      happyHourEndsAt,
+    } = req.body as Record<string, unknown>;
+    const updates = Object.fromEntries(
+      Object.entries({
+        phone, phone2, address, locationUrl, instagramUrl, facebookUrl,
+        openTime, closeTime, busyMode, happyHourActive, happyHourDiscount,
+        happyHourEndsAt,
+      }).filter(([, value]) => value !== undefined),
+    );
+    const [existing] = await db.select().from(shopSettings).limit(1);
+    let updatedSettings;
+    if (existing) {
+      [updatedSettings] = await db
+        .update(shopSettings)
+        .set(updates)
+        .where(eq(shopSettings.id, existing.id))
+        .returning();
+    } else {
+      [updatedSettings] = await db.insert(shopSettings).values(req.body).returning();
+    }
+    res.json({ settings: updatedSettings });
+  } catch (err) {
+    (req as any).log?.error?.(err, "update settings error");
+    res.status(500).json({ error: "فشل في تحديث الإعدادات" });
+  }
+});
+
 export default router;

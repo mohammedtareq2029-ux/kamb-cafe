@@ -10,8 +10,13 @@
     "allowImportingTsExtensions": true,
     "moduleResolution": "bundler",
     "types": ["node", "vite/client"],
+    "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["src/*"],
+      "@shared/*": ["../../lib/db/src/*"],
+      "@shared/schema": ["../../lib/db/src/schema/index.ts"],
+      "@db": ["../../lib/db/src/index.ts"],
+      "@db/*": ["../../lib/db/src/*"]
     }
   },
   "references": [

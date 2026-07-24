@@ -74,9 +74,24 @@ export const kambFeedback = pgTable("kamb_feedback", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type KambUser        = typeof kambUsers.$inferSelect;
-export type KambOrder       = typeof kambOrders.$inferSelect;
-export type KambSettings    = typeof kambSettings.$inferSelect;
-export type KambProduct     = typeof kambProducts.$inferSelect;
-export type KambSuggestion  = typeof kambSuggestions.$inferSelect;
-export type KambFeedback    = typeof kambFeedback.$inferSelect;
+// Canonical application names. The physical KAMB-prefixed table names are kept
+// to preserve the existing database and make it impossible for route files to
+// accidentally import a second, incompatible schema.
+export const users = kambUsers;
+export const orders = kambOrders;
+export const shopSettings = kambSettings;
+export const products = kambProducts;
+export const suggestions = kambSuggestions;
+export const feedback = kambFeedback;
+
+export type KambUser = typeof kambUsers.$inferSelect;
+export type KambOrder = typeof kambOrders.$inferSelect;
+export type KambSettings = typeof kambSettings.$inferSelect;
+export type KambProduct = typeof kambProducts.$inferSelect;
+export type KambSuggestion = typeof kambSuggestions.$inferSelect;
+export type KambFeedback = typeof kambFeedback.$inferSelect;
+
+export type User = KambUser;
+export type Order = KambOrder;
+export type ShopSettings = KambSettings;
+export type Product = KambProduct;

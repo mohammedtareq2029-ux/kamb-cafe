@@ -1,101 +1,115 @@
 import { Router } from "express";
-import { db } from "@workspace/db";
-import { kambOrders } from "@workspace/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { db, orders } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { requireAuth } from "../middleware/auth";
 
 const router = Router();
 
-// ── POST /api/orders ──────────────────────────────────────────────────────────
-// Public — no auth required (guest checkout)
-router.post("/", async (req, res) => {
+// POST /api/orders
+router.post("/orders", async (req, res) => {
   try {
-    const { customerName, items, total, address, phone } = req.body as {
+    const { customerName, phone, address, items, total, orderType, tableNumber } = req.body as {
       customerName?: string;
-      items?: { name: string; price: number; qty: number }[];
-      total?: number;
-      address?: string;
       phone?: string;
+      address?: string;
+      items?: unknown;
+      total?: number;
+      orderType?: string;
+      tableNumber?: string;
     };
-
-    if (!items?.length || !total || !address?.trim() || !phone?.trim() || !customerName?.trim()) {
-      res.status(400).json({ error: "بيانات الطلب ناقصة" });
+    if (!customerName?.trim() || !phone?.trim() || !address?.trim()) {
+      res.status(400).json({ error: "الاسم ورقم الهاتف والعنوان مطلوبة" });
       return;
     }
-
-    // Optionally attach userId if request carries a valid Bearer token
-    let userId: number | null = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader?.startsWith("Bearer ")) {
-      try {
-        const { verifyToken } = await import("../middleware/auth");
-        const payload = verifyToken(authHeader.slice(7));
-        userId = payload.userId;
-      } catch {
-        // Guest order — no userId
-      }
+    if (!Array.isArray(items) || typeof total !== "number" || total < 0) {
+      res.status(400).json({ error: "تفاصيل الطلب أو الإجمالي غير صالحة" });
+      return;
     }
-
-    const [order] = await db
-      .insert(kambOrders)
+    const [newOrder] = await db
+      .insert(orders)
       .values({
-        userId:       userId ?? undefined,
         customerName: customerName.trim(),
-        items:        items as any,
+        phone: phone.trim(),
+        address: address.trim(),
+        items,
         total,
-        address:      address.trim(),
-        phone:        phone.trim(),
-        status:       "pending",
+        orderType: orderType === "dine-in" ? "dine-in" : "takeaway",
+        tableNumber: typeof tableNumber === "string" ? tableNumber.trim() : "",
+        status: "pending",
       })
       .returning();
-
-    res.status(201).json({ order });
+    res.status(201).json({ order: newOrder });
   } catch (err) {
-    req.log?.error(err, "save order error");
-    res.status(500).json({ error: "حدث خطأ أثناء حفظ الطلب" });
+    (req as any).log?.error?.(err, "create order error");
+    res.status(500).json({ error: "فشل في تسجيل الطلب" });
   }
 });
 
-// ── GET /api/orders/:id/status ───────────────────────────────────────────────
-// Public — only exposes the status field so the customer can track their order
-// without requiring auth. No personal data is leaked.
-router.get("/:id/status", async (req, res) => {
+// GET /api/orders — authenticated customer's order history
+router.get("/orders", requireAuth, async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
-    if (isNaN(id) || id <= 0) {
-      res.status(400).json({ error: "رقم الطلب غير صحيح" });
+    const userId = Number(req.user?.userId);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      res.status(401).json({ error: "غير مصرح — يرجى تسجيل الدخول أولاً" });
       return;
     }
-    const rows = await db
-      .select({ id: kambOrders.id, status: kambOrders.status })
-      .from(kambOrders)
-      .where(eq(kambOrders.id, id))
-      .limit(1);
-    if (!rows.length) {
+    const customerOrders = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.userId, userId))
+      .orderBy(orders.createdAt);
+    res.json({ orders: customerOrders });
+  } catch (err) {
+    (req as any).log?.error?.(err, "fetch order history error");
+    res.status(500).json({ error: "فشل في جلب طلباتك" });
+  }
+});
+
+// GET /api/orders/:id/status
+router.get("/orders/:id/status", async (req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    const orderId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      res.status(400).json({ error: "رقم الطلب غير صالح" });
+      return;
+    }
+    const [order] = await db
+      .select({ id: orders.id, status: orders.status })
+      .from(orders)
+      .where(eq(orders.id, orderId));
+    if (!order) {
       res.status(404).json({ error: "الطلب غير موجود" });
       return;
     }
-    res.json(rows[0]);
+    res.json(order);
   } catch (err) {
-    req.log?.error(err, "order status error");
-    res.status(500).json({ error: "حدث خطأ أثناء جلب حالة الطلب" });
+    res.status(500).json({ error: "فشل في جلب حالة الطلب" });
   }
 });
 
-// ── GET /api/orders ───────────────────────────────────────────────────────────
-// Auth-required — returns orders for the logged-in user
-router.get("/", requireAuth, async (req, res) => {
+// PATCH /api/orders/:id/status
+router.patch("/orders/:id/status", async (req, res) => {
   try {
-    const orders = await db
-      .select()
-      .from(kambOrders)
-      .where(eq(kambOrders.userId, req.user!.userId))
-      .orderBy(desc(kambOrders.createdAt));
-
-    res.json({ orders });
+    const orderId = parseInt(req.params.id, 10);
+    const { status } = req.body as { status?: string };
+    if (!["pending", "accepted", "rejected"].includes(status ?? "")) {
+      res.status(400).json({ error: "حالة الطلب غير صالحة" });
+      return;
+    }
+    const [updatedOrder] = await db
+      .update(orders)
+      .set({ status: status! })
+      .where(eq(orders.id, orderId))
+      .returning();
+    if (!updatedOrder) {
+      res.status(404).json({ error: "الطلب غير موجود" });
+      return;
+    }
+    res.json({ order: updatedOrder });
   } catch (err) {
-    req.log?.error(err, "fetch orders error");
-    res.status(500).json({ error: "حدث خطأ أثناء جلب الطلبات" });
+    (req as any).log?.error?.(err, "update order status error");
+    res.status(500).json({ error: "فشل في تحديث حالة الطلب" });
   }
 });
 

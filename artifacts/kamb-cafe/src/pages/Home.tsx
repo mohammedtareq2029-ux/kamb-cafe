@@ -31,7 +31,6 @@ const FILTER_BUTTONS = [
   { labelAr: 'حلويات وخفايف',         labelEn: 'Sweets & Snacks',   key: 'حلويات وخفايف' },
 ];
 
-// Arabic → English category name lookup for the customer menu
 const CATEGORY_EN_MAP: Record<string, string> = {
   'مشروبات ساخنة':        'Hot Drinks',
   'مشروبات باردة وماتشا': 'Cold & Matcha',
@@ -39,7 +38,6 @@ const CATEGORY_EN_MAP: Record<string, string> = {
   'الحلويات':             'Desserts',
 };
 
-/** Convert a 24 h "HH:MM" string to a localised 12 h label */
 function fmt12h(t: string, isEn: boolean): string {
   if (!t) return '';
   const [hStr, mStr = '00'] = t.split(':');
@@ -75,14 +73,12 @@ function groupByCategory(products: DbProduct[], active: string): [string, DbProd
   return [...map.entries()];
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
 export default function Home() {
   const heroRef = useRef<HTMLDivElement>(null);
   const [activeFilter, setActiveFilter] = useState('الكل');
 
-  // Cart state — persisted to localStorage so a refresh doesn't lose items
   const CART_KEY  = 'kamb_cart';
-  const ORDER_KEY = 'kamb_active_order'; // { id: number } while awaiting admin action
+  const ORDER_KEY = 'kamb_active_order';
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -96,25 +92,21 @@ export default function Home() {
   const [formErrors, setFormErrors]   = useState<Record<string, string>>({});
   const [justAdded, setJustAdded]     = useState<string | null>(null);
 
-  // Order-status tracking — persisted so a page refresh keeps the listener alive
-  const [trackedOrderId,   setTrackedOrderId]   = useState<number | null>(() => {
+  const [trackedOrderId, setTrackedOrderId] = useState<number | null>(() => {
     try { const s = localStorage.getItem(ORDER_KEY); return s ? JSON.parse(s).id : null; }
     catch { return null; }
   });
   const [orderNotif, setOrderNotif] = useState<'accepted' | 'rejected' | null>(null);
 
-  // Language
   const { isEn, toggleLang } = useLanguage();
-
-  // Auth + UI overlays
-  const { user }         = useAuth();
+  const { user }             = useAuth();
   const [authOpen,    setAuthOpen]  = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  // Live menu products — fetched from DB, auto-refreshes via polling
   const [dbProducts, setDbProducts] = useState<DbProduct[]>([]);
   const [menuLoading, setMenuLoading] = useState(true);
 
+  // Live Database Fetch with Cache Busting
   const fetchMenu = useCallback(() => {
     fetch(`/api/menu?v=${Date.now()}`)
       .then(r => r.json())
@@ -125,11 +117,10 @@ export default function Home() {
 
   useEffect(() => {
     fetchMenu();
-    const iv = setInterval(fetchMenu, 60_000);
+    const iv = setInterval(fetchMenu, 30_000);
     return () => clearInterval(iv);
   }, [fetchMenu]);
 
-  // Live cafe settings — fetched from DB, polled every 60 s
   const [settings, setSettings] = useState({
     phone: '',
     phone2: '',
@@ -154,7 +145,6 @@ export default function Home() {
     return () => clearInterval(iv);
   }, [fetchSettings]);
 
-  // Scroll-driven header
   const { scrollY } = useScroll();
   const rawParallax  = useTransform(scrollY, [0, 800], [0, 250]);
   const parallaxY    = useSpring(rawParallax, { stiffness: 50, damping: 20 });
@@ -164,7 +154,6 @@ export default function Home() {
   const scrollToSection = useCallback((id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), []);
 
-  // ── Cart helpers ─────────────────────────────────────────────────────────
   const cartCount = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
   const cartTotal = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
 
@@ -192,12 +181,12 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* private browsing */ }
+    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {}
   }, [cart]);
 
   const clearCart = useCallback(() => {
     setCart([]);
-    try { localStorage.removeItem(CART_KEY); } catch { /* private browsing */ }
+    try { localStorage.removeItem(CART_KEY); } catch {}
   }, []);
 
   const openCart = useCallback(() => {
@@ -205,7 +194,6 @@ export default function Home() {
     setCartOpen(true);
   }, []);
 
-  // ── Form validation & submit ─────────────────────────────────────────────
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
@@ -242,7 +230,7 @@ export default function Home() {
       const data = await res.json();
       if (data.order?.id) {
         const payload = JSON.stringify({ id: data.order.id });
-        try { localStorage.setItem(ORDER_KEY, payload); } catch { /* private browsing */ }
+        try { localStorage.setItem(ORDER_KEY, payload); } catch {}
         setTrackedOrderId(data.order.id);
       }
       setCheckoutStep('success');
@@ -264,9 +252,10 @@ export default function Home() {
   const dismissOrderNotif = useCallback(() => {
     setOrderNotif(null);
     setTrackedOrderId(null);
-    try { localStorage.removeItem(ORDER_KEY); } catch { /* private browsing */ }
+    try { localStorage.removeItem(ORDER_KEY); } catch {}
   }, []);
 
+  // Poll active order status for the dynamic Pop-up
   useEffect(() => {
     if (!trackedOrderId) return;
     let cancelled = false;
@@ -280,14 +269,14 @@ export default function Home() {
           if (!cancelled) {
             setOrderNotif(data.status as 'accepted' | 'rejected');
             setTrackedOrderId(null);
-            try { localStorage.removeItem(ORDER_KEY); } catch { /* */ }
+            try { localStorage.removeItem(ORDER_KEY); } catch {}
           }
         }
-      } catch { /* network hiccup */ }
+      } catch {}
     }
 
     checkStatus();
-    const iv = setInterval(checkStatus, 5_000);
+    const iv = setInterval(checkStatus, 4_000);
     return () => { cancelled = true; clearInterval(iv); };
   }, [trackedOrderId]);
 
@@ -299,7 +288,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[#f0f9ff] text-[#0c2d4a]" dir={isEn ? 'ltr' : 'rtl'}>
 
-      {/* ─── HEADER ─── */}
+      {/* HEADER */}
       <motion.header
         style={{ backgroundColor: headerBg, boxShadow: headerShadow }}
         className="fixed top-0 inset-x-0 z-50 backdrop-blur-lg"
@@ -374,7 +363,7 @@ export default function Home() {
         </div>
       </motion.header>
 
-      {/* ─── HERO SECTION ─── */}
+      {/* HERO SECTION */}
       <section id="home" ref={heroRef} className="relative overflow-hidden min-h-[100dvh] flex items-center justify-center">
         <motion.div style={{ y: parallaxY }} className="absolute inset-0 scale-110 origin-center">
           <img src={beachHero} alt="كامب كافيه" className="w-full h-full object-cover" />
@@ -383,7 +372,6 @@ export default function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_60%,rgba(186,230,253,0.15)_0%,transparent_70%)]" />
 
         <div className="relative z-10 text-center px-6 max-w-5xl mx-auto mt-20 sm:mt-28">
-
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -403,7 +391,6 @@ export default function Home() {
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
                 backgroundClip: 'text',
-                textShadow: 'none',
                 filter: 'drop-shadow(0 6px 24px rgba(56,189,248,0.45))',
               }}
             >
@@ -465,10 +452,9 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ─── MENU SECTION ─── */}
+      {/* MENU SECTION */}
       <section id="menu" className="py-24 px-6 w-full">
         <div className="max-w-6xl mx-auto">
-
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -645,7 +631,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ─── CONTACT SECTION ─── */}
+      {/* CONTACT SECTION */}
       <section id="contact" className="py-24 px-6 w-full bg-gradient-to-b from-[#f0f9ff] to-[#e0f2fe]">
         <div className="max-w-5xl mx-auto">
           <motion.div
@@ -734,7 +720,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ─── FOOTER ─── */}
+      {/* FOOTER */}
       <footer className="mt-auto bg-[#0c2d4a] py-8 text-center text-white border-t-4 border-[#0369a1]">
         <p className="font-bold text-lg tracking-wide">{isEn ? 'All rights reserved © KAMB Cafe 2026' : 'جميع الحقوق محفوظة © كامب كافيه 2026'}</p>
       </footer>

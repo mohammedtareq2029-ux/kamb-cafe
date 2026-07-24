@@ -21,6 +21,13 @@
     "skipLibCheck": true,
     "target": "es2022",
     "types": [],
-    "customConditions": ["workspace"]
+    "customConditions": ["workspace"],
+    "baseUrl": ".",
+    "paths": {
+      "@shared/*": ["lib/db/src/*"],
+      "@shared/schema": ["lib/db/src/schema/index.ts"],
+      "@db": ["lib/db/src/index.ts"],
+      "@db/*": ["lib/db/src/*"]
+    }
   }
 }
