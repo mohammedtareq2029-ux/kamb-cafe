@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 import app from "./app";
 import { logger } from "./lib/logger";
 
@@ -13,10 +15,13 @@ if (missing.length > 0) {
   );
   process.exit(1);
 }
-if (!process.env["KAMB_ADMIN_KEY"]) {
+const adminKey = process.env["KAMB_ADMIN_KEY"]?.trim();
+if (!adminKey) {
   process.stderr.write(
-    `[WARN] KAMB_ADMIN_KEY is not set — admin login will return 500 until it is configured.\n`,
+    `[WARN] KAMB_ADMIN_KEY is not set after loading environment variables — admin login will return 500 until it is configured.\n`,
   );
+} else {
+  process.stderr.write("[INFO] KAMB_ADMIN_KEY is configured for admin login.\n");
 }
 
 const rawPort = process.env["PORT"];
