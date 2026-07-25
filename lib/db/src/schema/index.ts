@@ -19,10 +19,11 @@ export const kambOrders = pgTable("kamb_orders", {
   address:      text("address").notNull(),
   phone:        text("phone").notNull(),
   status:       text("status").notNull().default("pending"),
-  orderType:    text("order_type").notNull().default("takeaway"),   // 'dine-in' | 'takeaway'
-  tableNumber:  text("table_number").notNull().default(""),
+  orderType:    text("order_type").notNull().default("takeaway"),   // 'dine-in' | 'takeaway' | 'delivery'
+  tableNumber:  text("table_number"),
   paymentMethod: text("payment_method").notNull().default("cash"),
   paymentReceiptUrl: text("payment_receipt_url"),
+  deliveryFee: integer("delivery_fee").notNull().default(0),
   createdAt:    timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -39,6 +40,8 @@ export const kambSettings = pgTable("kamb_settings", {
   closeTime:            text("close_time").notNull().default("00:00"),
   instapayNumber:       text("instapay_number").notNull().default(""),
   instapayAddress:      text("instapay_address").notNull().default(""),
+  deliveryFee:          integer("delivery_fee").notNull().default(0),
+  freeDeliveryThreshold: integer("free_delivery_threshold"),
   busyMode:             boolean("busy_mode").notNull().default(false),
   happyHourActive:      boolean("happy_hour_active").notNull().default(false),
   happyHourDiscount:    integer("happy_hour_discount").notNull().default(0),

@@ -198,10 +198,12 @@ router.put("/settings", async (req, res) => {
     const {
       phone, phone2, address, locationUrl, instagramUrl, facebookUrl,
       openTime, closeTime, instapayNumber, instapayAddress,
+      deliveryFee, freeDeliveryThreshold,
     } = req.body as Partial<{
       phone: string; phone2: string; address: string; locationUrl: string;
       instagramUrl: string; facebookUrl: string; openTime: string; closeTime: string;
       instapayNumber: string; instapayAddress: string;
+      deliveryFee: number | string; freeDeliveryThreshold: number | string | null;
     }>;
 
     const existing = await getOrCreateSettings();
@@ -216,6 +218,26 @@ router.put("/settings", async (req, res) => {
     if (closeTime    !== undefined) updates.closeTime    = closeTime;
     if (instapayNumber !== undefined) updates.instapayNumber = instapayNumber;
     if (instapayAddress !== undefined) updates.instapayAddress = instapayAddress;
+    if (deliveryFee !== undefined) {
+      const value = Number(deliveryFee);
+      if (!Number.isInteger(value) || value < 0) {
+        res.status(400).json({ error: "رسوم التوصيل غير صالحة" });
+        return;
+      }
+      updates.deliveryFee = value;
+    }
+    if (freeDeliveryThreshold !== undefined) {
+      if (freeDeliveryThreshold === null || freeDeliveryThreshold === "") {
+        updates.freeDeliveryThreshold = null;
+      } else {
+        const value = Number(freeDeliveryThreshold);
+        if (!Number.isInteger(value) || value < 0) {
+          res.status(400).json({ error: "حد التوصيل المجاني غير صالح" });
+          return;
+        }
+        updates.freeDeliveryThreshold = value;
+      }
+    }
 
     const [updated] = await db
       .update(shopSettings)

@@ -1,5 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
-import { db, orders } from "@workspace/db";
+import { db, orders, shopSettings } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../middleware/auth";
 import multer from "multer";
@@ -76,6 +76,7 @@ router.post("/orders", async (req, res) => {
   try {
     const {
       customerName, phone, address, items, total, orderType, tableNumber,
+      deliveryFee,
       paymentMethod, paymentReceiptUrl,
     } = req.body as {
       customerName?: string;
@@ -87,6 +88,7 @@ router.post("/orders", async (req, res) => {
       tableNumber?: string;
       paymentMethod?: string;
       paymentReceiptUrl?: string;
+      deliveryFee?: number;
     };
     if (!customerName?.trim() || !phone?.trim()) {
       res.status(400).json({ error: "الاسم ورقم الهاتف مطلوبان" });
@@ -108,16 +110,43 @@ router.post("/orders", async (req, res) => {
       res.status(400).json({ error: "تفاصيل الطلب أو الإجمالي غير صالحة" });
       return;
     }
-    const normalizedOrderType = orderType === "dine-in" || orderType === "takeaway"
+    const normalizedOrderType = orderType === "dine-in" || orderType === "takeaway" || orderType === "delivery"
       ? orderType
       : null;
     if (!normalizedOrderType) {
       res.status(400).json({ error: "يجب اختيار نوع الطلب" });
       return;
     }
-    const normalizedTableNumber = typeof tableNumber === "string" ? tableNumber.trim() : "";
+    const normalizedTableNumber = typeof tableNumber === "string" ? tableNumber.trim() : null;
     if (normalizedOrderType === "dine-in" && !normalizedTableNumber) {
       res.status(400).json({ error: "رقم الطاولة مطلوب للطلب داخل الكافيه" });
+      return;
+    }
+    if (normalizedOrderType === "delivery" && !address?.trim()) {
+      res.status(400).json({ error: "عنوان التوصيل مطلوب" });
+      return;
+    }
+    const [currentSettings] = await db.select({
+      deliveryFee: shopSettings.deliveryFee,
+      freeDeliveryThreshold: shopSettings.freeDeliveryThreshold,
+    }).from(shopSettings).limit(1);
+    const subtotal = items.reduce((sum, item) => {
+      const value = item as { price: number; qty: number };
+      return sum + value.price * value.qty;
+    }, 0);
+    const configuredDeliveryFee = currentSettings?.deliveryFee ?? 0;
+    const freeThreshold = currentSettings?.freeDeliveryThreshold;
+    const expectedDeliveryFee = normalizedOrderType === "delivery" &&
+      !(freeThreshold !== null && freeThreshold !== undefined && subtotal >= freeThreshold)
+      ? configuredDeliveryFee
+      : 0;
+    if (deliveryFee !== undefined && (!Number.isInteger(deliveryFee) || deliveryFee !== expectedDeliveryFee)) {
+      res.status(400).json({ error: "رسوم التوصيل غير صالحة" });
+      return;
+    }
+    const expectedTotal = subtotal + expectedDeliveryFee;
+    if (total !== expectedTotal) {
+      res.status(400).json({ error: "الإجمالي لا يطابق تفاصيل الطلب ورسوم التوصيل" });
       return;
     }
     const normalizedPaymentMethod = paymentMethod === "cash" || paymentMethod === "instapay"
@@ -143,6 +172,8 @@ router.post("/orders", async (req, res) => {
     }
     const normalizedAddress = normalizedOrderType === "dine-in"
       ? `داخل الكافيه${address?.trim() ? ` — ${address.trim()}` : ""}`
+      : normalizedOrderType === "delivery"
+      ? address!.trim()
       : address?.trim() || "استلام من الكافيه";
     const [newOrder] = await db
       .insert(orders)
@@ -156,6 +187,7 @@ router.post("/orders", async (req, res) => {
         tableNumber: normalizedTableNumber,
         paymentMethod: normalizedPaymentMethod,
         paymentReceiptUrl: normalizedReceiptUrl || null,
+        deliveryFee: expectedDeliveryFee,
         status: "pending",
       })
       .returning();

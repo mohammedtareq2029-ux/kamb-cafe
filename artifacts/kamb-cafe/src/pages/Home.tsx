@@ -9,7 +9,7 @@ import OrderHistory from '@/components/OrderHistory';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface CartItem { name: string; nameEn: string; price: number; qty: number }
-type OrderType = 'dine-in' | 'takeaway';
+type OrderType = 'dine-in' | 'takeaway' | 'delivery';
 type PaymentMethod = 'cash' | 'instapay';
 type CheckoutStep = 'cart' | 'form' | 'success';
 
@@ -137,6 +137,8 @@ export default function Home() {
     closeTime: '00:00',
     instapayNumber: '',
     instapayAddress: '',
+    deliveryFee: 0,
+    freeDeliveryThreshold: null as number | null,
   });
 
   const fetchSettings = useCallback(() => {
@@ -163,6 +165,13 @@ export default function Home() {
 
   const cartCount = useMemo(() => cart.reduce((s, i) => s + i.qty, 0), [cart]);
   const cartTotal = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
+  const deliveryFee = useMemo(() => {
+    if (form.orderType !== 'delivery') return 0;
+    const threshold = settings.freeDeliveryThreshold;
+    if (threshold !== null && threshold !== undefined && cartTotal >= threshold) return 0;
+    return Math.max(0, Number(settings.deliveryFee) || 0);
+  }, [cartTotal, form.orderType, settings.deliveryFee, settings.freeDeliveryThreshold]);
+  const orderTotal = cartTotal + deliveryFee;
 
   const addToCart = useCallback((product: DbProduct) => {
     if (!product.inStock) return;
@@ -216,6 +225,9 @@ export default function Home() {
     if (form.orderType === 'dine-in' && !form.tableNumber.trim()) {
       errors.tableNumber = isEn ? 'Table number is required' : 'رقم الطاولة مطلوب';
     }
+    if (form.orderType === 'delivery' && !form.address.trim()) {
+      errors.address = isEn ? 'Delivery address is required' : 'عنوان التوصيل مطلوب';
+    }
     if (cart.length === 0 || cartTotal <= 0) {
       errors.items = isEn ? 'Your cart is empty' : 'السلة فارغة';
     }
@@ -240,9 +252,10 @@ export default function Home() {
           phone:        form.phone,
           address:      form.address,
           items:        cart,
-          total:        cartTotal,
+          total:        orderTotal,
           orderType:    form.orderType,
-          tableNumber:  form.orderType === 'dine-in' ? form.tableNumber : '',
+          tableNumber:  form.orderType === 'dine-in' ? form.tableNumber : null,
+          deliveryFee,
           paymentMethod: form.paymentMethod,
           paymentReceiptUrl: form.paymentReceiptUrl,
         }),
@@ -970,10 +983,21 @@ export default function Home() {
                             <span className="text-[#0369a1] font-black">{i.price * i.qty} ج.م</span>
                           </div>
                         ))}
-                        <div className="pt-2 border-t border-[#bae6fd] flex justify-between font-black text-[#0c2d4a]">
-                          <span>الإجمالي</span>
-                          <span>{cartTotal} ج.م</span>
-                        </div>
+                         {form.orderType === 'delivery' && (
+                           <div className="pt-2 border-t border-[#bae6fd] space-y-1 text-sm">
+                             <div className="flex justify-between text-[#64748b]">
+                               <span>قيمة المنتجات</span><span>{cartTotal} ج.م</span>
+                             </div>
+                             <div className="flex justify-between text-[#64748b]">
+                               <span>رسوم التوصيل</span>
+                               <span>{deliveryFee === 0 ? 'مجاني' : `${deliveryFee} ج.م`}</span>
+                             </div>
+                           </div>
+                         )}
+                         <div className="pt-2 border-t border-[#bae6fd] flex justify-between font-black text-[#0c2d4a]">
+                           <span>الإجمالي</span>
+                           <span>{orderTotal} ج.م</span>
+                         </div>
                       </div>
 
                       <div className="space-y-1.5">
@@ -1003,11 +1027,11 @@ export default function Home() {
 
                       <div className="space-y-1.5">
                         <label className="block text-sm font-bold text-[#0c2d4a]">
-                          {form.orderType === 'takeaway' ? 'ملاحظات الطلب (اختياري)' : 'ملاحظات الطلب (اختياري)'}
+                           {form.orderType === 'delivery' ? 'عنوان التوصيل *' : 'ملاحظات الطلب (اختياري)'}
                         </label>
                         <textarea
                           rows={3}
-                          placeholder="أي ملاحظات إضافية؟"
+                           placeholder={form.orderType === 'delivery' ? 'أدخل عنوان التوصيل بالتفصيل' : 'أي ملاحظات إضافية؟'}
                           value={form.address}
                           onChange={e => { setForm(f => ({ ...f, address: e.target.value })); setFormErrors(er => ({ ...er, address: '' })); }}
                           className={`w-full px-4 py-3.5 rounded-2xl border-2 text-[#0c2d4a] font-semibold bg-[#f8fcff] placeholder:text-[#94a3b8] placeholder:font-normal focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all resize-none ${formErrors.address ? 'border-red-300 bg-red-50' : 'border-[#bae6fd]'}`}
@@ -1018,9 +1042,10 @@ export default function Home() {
                       <div className="space-y-2">
                         <label className="block text-sm font-bold text-[#0c2d4a]">نوع الطلب *</label>
                         <div className="grid grid-cols-2 gap-3">
-                          {([
+                           {([
                             { value: 'takeaway' as OrderType, title: 'تيك أواي', subtitle: 'استلام من الكافيه', icon: '🥡' },
                             { value: 'dine-in' as OrderType, title: 'داخل الكافيه', subtitle: 'تناول على الطاولة', icon: '🪑' },
+                            { value: 'delivery' as OrderType, title: 'توصيل', subtitle: 'توصيل للعنوان', icon: '🛵' },
                           ]).map(option => {
                             const selected = form.orderType === option.value;
                             return (
@@ -1066,7 +1091,7 @@ export default function Home() {
 
                       <div className="space-y-2">
                         <label className="block text-sm font-bold text-[#0c2d4a]">طريقة الدفع *</label>
-                        <div className="grid grid-cols-2 gap-3">
+                         <div className="grid grid-cols-3 gap-2">
                           {([
                             { value: 'cash' as PaymentMethod, title: 'نقداً', subtitle: 'الدفع عند الاستلام', icon: '💵' },
                             { value: 'instapay' as PaymentMethod, title: 'InstaPay', subtitle: 'تحويل فوري', icon: '⚡' },
