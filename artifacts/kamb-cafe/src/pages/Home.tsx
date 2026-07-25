@@ -1,6 +1,6 @@
 import { useRef, useState, useMemo, useEffect, useCallback } from 'react';
 import { motion, useScroll, useTransform, useSpring, AnimatePresence } from 'framer-motion';
-import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, History, AlertCircle } from 'lucide-react';
+import { Phone, MapPin, Clock, Instagram, Facebook, ShoppingCart, Plus, Minus, X, Trash2, ChevronRight, CheckCircle2, LogIn, History, AlertCircle, Copy, Check, UploadCloud, Image as ImageIcon, Loader2 } from 'lucide-react';
 import beachHero from '@/assets/beach-hero_4.jpg';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -10,6 +10,7 @@ import OrderHistory from '@/components/OrderHistory';
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface CartItem { name: string; nameEn: string; price: number; qty: number }
 type OrderType = 'dine-in' | 'takeaway';
+type PaymentMethod = 'cash' | 'instapay';
 type CheckoutStep = 'cart' | 'form' | 'success';
 
 export interface DbProduct {
@@ -91,6 +92,7 @@ export default function Home() {
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('cart');
   const [form, setForm]               = useState({
     name: '', phone: '', address: '', orderType: 'takeaway' as OrderType, tableNumber: '',
+    paymentMethod: 'cash' as PaymentMethod, paymentReceiptUrl: '',
   });
   const [formErrors, setFormErrors]   = useState<Record<string, string>>({});
   const [justAdded, setJustAdded]     = useState<string | null>(null);
@@ -133,6 +135,8 @@ export default function Home() {
     facebookUrl: '',
     openTime:  '10:00',
     closeTime: '00:00',
+    instapayNumber: '',
+    instapayAddress: '',
   });
 
   const fetchSettings = useCallback(() => {
@@ -199,6 +203,9 @@ export default function Home() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [receiptUploading, setReceiptUploading] = useState(false);
+  const [copiedPayment, setCopiedPayment] = useState<'number' | 'ipa' | null>(null);
+  const [submittedPaymentMethod, setSubmittedPaymentMethod] = useState<PaymentMethod>('cash');
 
   function validateForm() {
     const errors: Record<string, string> = {};
@@ -211,6 +218,9 @@ export default function Home() {
     }
     if (cart.length === 0 || cartTotal <= 0) {
       errors.items = isEn ? 'Your cart is empty' : 'السلة فارغة';
+    }
+    if (form.paymentMethod === 'instapay' && !form.paymentReceiptUrl) {
+      errors.paymentReceipt = isEn ? 'Upload your InstaPay receipt' : 'ارفع صورة إيصال InstaPay';
     }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
@@ -233,6 +243,8 @@ export default function Home() {
           total:        cartTotal,
           orderType:    form.orderType,
           tableNumber:  form.orderType === 'dine-in' ? form.tableNumber : '',
+          paymentMethod: form.paymentMethod,
+          paymentReceiptUrl: form.paymentReceiptUrl,
         }),
       });
       if (!res.ok) {
@@ -245,15 +257,50 @@ export default function Home() {
         try { localStorage.setItem(ORDER_KEY, payload); } catch {}
         setTrackedOrderId(data.order.id);
       }
+      setSubmittedPaymentMethod(form.paymentMethod);
       setCheckoutStep('success');
       clearCart();
-      setForm({ name: '', phone: '', address: '', orderType: 'takeaway', tableNumber: '' });
+      setForm({ name: '', phone: '', address: '', orderType: 'takeaway', tableNumber: '', paymentMethod: 'cash', paymentReceiptUrl: '' });
       setFormErrors({});
     } catch (err: any) {
       setSubmitError(err?.message ?? 'حدث خطأ في إرسال الطلب');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleReceiptUpload(file: File) {
+    if (!/^image\/(jpeg|jpg|png|webp)$/.test(file.type)) {
+      setFormErrors(er => ({ ...er, paymentReceipt: isEn ? 'Use JPG, PNG, or WEBP' : 'استخدم صورة JPG أو PNG أو WEBP' }));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFormErrors(er => ({ ...er, paymentReceipt: isEn ? 'Image must be 5MB or smaller' : 'يجب ألا تتجاوز الصورة 5 ميجابايت' }));
+      return;
+    }
+    setReceiptUploading(true);
+    setFormErrors(er => ({ ...er, paymentReceipt: '' }));
+    try {
+      const body = new FormData();
+      body.append('receipt', file);
+      const res = await fetch('/api/uploads/payment-receipt', { method: 'POST', body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.error ?? 'تعذر رفع الإيصال');
+      setForm(f => ({ ...f, paymentReceiptUrl: data.url }));
+    } catch (err: any) {
+      setFormErrors(er => ({ ...er, paymentReceipt: err?.message ?? 'تعذر رفع الإيصال' }));
+    } finally {
+      setReceiptUploading(false);
+    }
+  }
+
+  async function copyPaymentValue(kind: 'number' | 'ipa', value: string) {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedPayment(kind);
+      setTimeout(() => setCopiedPayment(null), 1500);
+    } catch {}
   }
 
   const closeCart = useCallback(() => {
@@ -1017,19 +1064,71 @@ export default function Home() {
                         </div>
                       )}
 
-                      <div className="space-y-1.5">
-                        <label className="block text-sm font-bold text-[#0c2d4a]">طريقة الدفع</label>
-                        <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 border-[#34d399] bg-[#f0fdf4]">
-                          <div className="w-5 h-5 rounded-full border-2 border-[#34d399] flex items-center justify-center flex-shrink-0">
-                            <div className="w-2.5 h-2.5 rounded-full bg-[#34d399]" />
-                          </div>
-                          <div>
-                            <p className="font-black text-[#0c2d4a] text-sm">الدفع عند الاستلام</p>
-                            <p className="text-[#64748b] text-xs font-medium">Cash on Delivery</p>
-                          </div>
-                          <span className="mr-auto text-[#34d399] font-black text-lg">💵</span>
+                      <div className="space-y-2">
+                        <label className="block text-sm font-bold text-[#0c2d4a]">طريقة الدفع *</label>
+                        <div className="grid grid-cols-2 gap-3">
+                          {([
+                            { value: 'cash' as PaymentMethod, title: 'نقداً', subtitle: 'الدفع عند الاستلام', icon: '💵' },
+                            { value: 'instapay' as PaymentMethod, title: 'InstaPay', subtitle: 'تحويل فوري', icon: '⚡' },
+                          ]).map(option => {
+                            const selected = form.paymentMethod === option.value;
+                            return (
+                              <button
+                                key={option.value}
+                                type="button"
+                                onClick={() => {
+                                  setForm(f => ({ ...f, paymentMethod: option.value }));
+                                  setFormErrors(er => ({ ...er, paymentReceipt: '' }));
+                                }}
+                                className={`text-right p-3.5 rounded-2xl border-2 transition-all ${selected ? 'border-[#34d399] bg-[#f0fdf4] shadow-[0_0_0_3px_rgba(52,211,153,0.12)]' : 'border-[#bae6fd] bg-white hover:bg-[#f0f9ff]'}`}
+                              >
+                                <span className="text-xl">{option.icon}</span>
+                                <span className="block mt-1 font-black text-[#0c2d4a] text-sm">{option.title}</span>
+                                <span className="block text-[#64748b] text-[11px] font-medium">{option.subtitle}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
+
+                      {form.paymentMethod === 'instapay' && (
+                        <div className="space-y-4 p-4 rounded-2xl border-2 border-[#fbbf24]/50 bg-[#fffbeb]">
+                          <div>
+                            <p className="font-black text-[#92400e] text-sm">حوّل المبلغ عبر InstaPay</p>
+                            <p className="text-[#92400e]/75 text-xs mt-1">بعد التحويل، ارفع صورة الإيصال لتأكيد طلبك.</p>
+                          </div>
+                          <div className="space-y-2">
+                            {[
+                              { key: 'number' as const, label: 'رقم InstaPay', value: settings.instapayNumber },
+                              { key: 'ipa' as const, label: 'IPA', value: settings.instapayAddress },
+                            ].map(item => (
+                              <div key={item.key} className="flex items-center gap-2 p-3 rounded-xl bg-white border border-[#fde68a]">
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-[10px] font-bold text-[#92400e]">{item.label}</p>
+                                  <p className="font-black text-[#0c2d4a] truncate" dir="ltr">{item.value || 'لم يضف المسؤول البيانات بعد'}</p>
+                                </div>
+                                <button type="button" disabled={!item.value} onClick={() => copyPaymentValue(item.key, item.value)} className="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-[#fef3c7] text-[#92400e] text-xs font-black disabled:opacity-40">
+                                  {copiedPayment === item.key ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                                  {copiedPayment === item.key ? 'تم النسخ' : 'نسخ'}
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                          <label className="block cursor-pointer">
+                            <span className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-[#f59e0b] bg-white text-[#92400e] font-black text-sm hover:bg-[#fef3c7] transition-colors">
+                              {receiptUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <UploadCloud className="w-4 h-4" />}
+                              {receiptUploading ? 'جاري رفع الإيصال…' : form.paymentReceiptUrl ? 'تم رفع الإيصال — اختر صورة أخرى' : 'رفع صورة إيصال التحويل'}
+                              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={receiptUploading} onChange={e => { const file = e.target.files?.[0]; if (file) handleReceiptUpload(file); e.target.value = ''; }} />
+                            </span>
+                          </label>
+                          {form.paymentReceiptUrl && (
+                            <a href={form.paymentReceiptUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs font-bold text-[#0369a1] underline">
+                              <ImageIcon className="w-4 h-4" /> معاينة الإيصال المرفوع
+                            </a>
+                          )}
+                          {formErrors.paymentReceipt && <p className="text-red-500 text-xs font-bold">{formErrors.paymentReceipt}</p>}
+                        </div>
+                      )}
                     </div>
 
                     <div className="px-6 py-5 border-t border-[#e0f2fe] bg-gradient-to-t from-white to-[#f8fcff] flex-shrink-0 space-y-3">
@@ -1088,7 +1187,9 @@ export default function Home() {
 
                     <div className="w-full p-4 rounded-2xl bg-[#f0fdf4] border-2 border-[#34d399]/50 text-center">
                       <p className="text-sm font-bold text-[#0c2d4a]">طريقة الدفع</p>
-                      <p className="text-[#10b981] font-black mt-1">💵 الدفع عند الاستلام</p>
+                       <p className="text-[#10b981] font-black mt-1">
+                         {submittedPaymentMethod === 'instapay' ? '⚡ تم الدفع عبر InstaPay' : '💵 الدفع عند الاستلام'}
+                       </p>
                     </div>
 
                     <button

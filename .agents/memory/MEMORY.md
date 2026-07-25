@@ -1,3 +1,4 @@
 - [Backend data boundary](backend-data-boundary.md) — keep database access and all mutable product/order/settings operations behind the Express API.
 - [Workspace build defaults](workspace-build-defaults.md) — Vite configs must remain runnable both under managed workflows and standalone build commands.
 - [Workflow secret injection](workflow-secret-injection.md) — secret existence in Replit does not guarantee availability in an artifact workflow process; verify after restart.
+- [Public receipt uploads](payment-upload-validation.md) — customer payment receipts use a public image-only upload path and must be validated again when the order is created.

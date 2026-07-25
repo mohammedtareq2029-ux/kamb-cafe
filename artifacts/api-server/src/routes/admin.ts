@@ -197,10 +197,11 @@ router.put("/settings", async (req, res) => {
   try {
     const {
       phone, phone2, address, locationUrl, instagramUrl, facebookUrl,
-      openTime, closeTime,
+      openTime, closeTime, instapayNumber, instapayAddress,
     } = req.body as Partial<{
       phone: string; phone2: string; address: string; locationUrl: string;
       instagramUrl: string; facebookUrl: string; openTime: string; closeTime: string;
+      instapayNumber: string; instapayAddress: string;
     }>;
 
     const existing = await getOrCreateSettings();
@@ -213,6 +214,8 @@ router.put("/settings", async (req, res) => {
     if (facebookUrl  !== undefined) updates.facebookUrl  = facebookUrl;
     if (openTime     !== undefined) updates.openTime     = openTime;
     if (closeTime    !== undefined) updates.closeTime    = closeTime;
+    if (instapayNumber !== undefined) updates.instapayNumber = instapayNumber;
+    if (instapayAddress !== undefined) updates.instapayAddress = instapayAddress;
 
     const [updated] = await db
       .update(shopSettings)

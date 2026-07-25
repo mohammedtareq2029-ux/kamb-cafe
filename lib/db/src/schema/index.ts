@@ -21,6 +21,8 @@ export const kambOrders = pgTable("kamb_orders", {
   status:       text("status").notNull().default("pending"),
   orderType:    text("order_type").notNull().default("takeaway"),   // 'dine-in' | 'takeaway'
   tableNumber:  text("table_number").notNull().default(""),
+  paymentMethod: text("payment_method").notNull().default("cash"),
+  paymentReceiptUrl: text("payment_receipt_url"),
   createdAt:    timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -35,6 +37,8 @@ export const kambSettings = pgTable("kamb_settings", {
   facebookUrl:          text("facebook_url").notNull().default(""),
   openTime:             text("open_time").notNull().default("10:00"),
   closeTime:            text("close_time").notNull().default("00:00"),
+  instapayNumber:       text("instapay_number").notNull().default(""),
+  instapayAddress:      text("instapay_address").notNull().default(""),
   busyMode:             boolean("busy_mode").notNull().default(false),
   happyHourActive:      boolean("happy_hour_active").notNull().default(false),
   happyHourDiscount:    integer("happy_hour_discount").notNull().default(0),

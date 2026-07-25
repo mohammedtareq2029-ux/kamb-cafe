@@ -12,6 +12,8 @@ export interface Order {
   phone:     string;
   orderType: 'dine-in' | 'takeaway';
   tableNumber: string;
+  paymentMethod: 'cash' | 'instapay';
+  paymentReceiptUrl: string | null;
   createdAt: string;
 }
 
@@ -22,7 +24,7 @@ interface AuthContextValue {
   login:       (email: string, password: string) => Promise<void>;
   register:    (email: string, name: string, password: string) => Promise<void>;
   logout:      () => void;
-  saveOrder:   (payload: { items: OrderItem[]; total: number; address: string; phone: string; orderType: 'dine-in' | 'takeaway'; tableNumber?: string }) => Promise<void>;
+  saveOrder:   (payload: { items: OrderItem[]; total: number; address: string; phone: string; orderType: 'dine-in' | 'takeaway'; tableNumber?: string; paymentMethod?: 'cash' | 'instapay'; paymentReceiptUrl?: string }) => Promise<void>;
   fetchOrders: () => Promise<Order[]>;
 }
 
@@ -89,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  const saveOrder = useCallback(async (payload: { items: OrderItem[]; total: number; address: string; phone: string; orderType: 'dine-in' | 'takeaway'; tableNumber?: string }) => {
+  const saveOrder = useCallback(async (payload: { items: OrderItem[]; total: number; address: string; phone: string; orderType: 'dine-in' | 'takeaway'; tableNumber?: string; paymentMethod?: 'cash' | 'instapay'; paymentReceiptUrl?: string }) => {
     if (!token) return;
     await apiFetch('/orders', {
       method:  'POST',

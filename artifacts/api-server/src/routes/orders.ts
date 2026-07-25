@@ -1,9 +1,42 @@
-import { Router } from "express";
+import { Router, type Request, type Response, type NextFunction } from "express";
 import { db, orders } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../middleware/auth";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 
 const router = Router();
+const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const receiptUpload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase() || ".jpg";
+      cb(null, `receipt-${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`);
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (/image\/(jpeg|jpg|png|webp)/.test(file.mimetype)) cb(null, true);
+    else cb(new Error("Only JPEG, PNG, and WEBP images are allowed"));
+  },
+});
+
+function handleReceiptUpload(req: Request, res: Response, next: NextFunction) {
+  receiptUpload.single("receipt")(req, res, (err: unknown) => {
+    if (err) {
+      const message = err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE"
+        ? "حجم صورة الإيصال يجب ألا يتجاوز 5 ميجابايت"
+        : "يجب رفع صورة JPG أو PNG أو WEBP فقط";
+      res.status(400).json({ error: message });
+      return;
+    }
+    next();
+  });
+}
 
 const PHONE_PATTERN = /^[+]?[0-9٠-٩][0-9٠-٩\s().-]{7,19}$/;
 
@@ -30,9 +63,21 @@ function isValidOrderItem(item: unknown): item is {
 }
 
 // POST /api/orders
+router.post("/uploads/payment-receipt", handleReceiptUpload, (req, res) => {
+  if (!req.file) {
+    res.status(400).json({ error: "يجب رفع صورة إيصال الدفع" });
+    return;
+  }
+  res.status(201).json({ url: `/api/uploads/${req.file.filename}` });
+});
+
+// POST /api/orders
 router.post("/orders", async (req, res) => {
   try {
-    const { customerName, phone, address, items, total, orderType, tableNumber } = req.body as {
+    const {
+      customerName, phone, address, items, total, orderType, tableNumber,
+      paymentMethod, paymentReceiptUrl,
+    } = req.body as {
       customerName?: string;
       phone?: string;
       address?: string;
@@ -40,6 +85,8 @@ router.post("/orders", async (req, res) => {
       total?: number;
       orderType?: string;
       tableNumber?: string;
+      paymentMethod?: string;
+      paymentReceiptUrl?: string;
     };
     if (!customerName?.trim() || !phone?.trim()) {
       res.status(400).json({ error: "الاسم ورقم الهاتف مطلوبان" });
@@ -73,6 +120,27 @@ router.post("/orders", async (req, res) => {
       res.status(400).json({ error: "رقم الطاولة مطلوب للطلب داخل الكافيه" });
       return;
     }
+    const normalizedPaymentMethod = paymentMethod === "cash" || paymentMethod === "instapay"
+      ? paymentMethod
+      : null;
+    if (!normalizedPaymentMethod) {
+      res.status(400).json({ error: "يجب اختيار طريقة الدفع" });
+      return;
+    }
+    const normalizedReceiptUrl = typeof paymentReceiptUrl === "string"
+      ? paymentReceiptUrl.trim()
+      : "";
+    if (normalizedPaymentMethod === "instapay" && !normalizedReceiptUrl) {
+      res.status(400).json({ error: "إيصال InstaPay مطلوب قبل تأكيد الطلب" });
+      return;
+    }
+    if (
+      normalizedReceiptUrl &&
+      !normalizedReceiptUrl.startsWith("/api/uploads/receipt-")
+    ) {
+      res.status(400).json({ error: "رابط إيصال الدفع غير صالح" });
+      return;
+    }
     const normalizedAddress = normalizedOrderType === "dine-in"
       ? `داخل الكافيه${address?.trim() ? ` — ${address.trim()}` : ""}`
       : address?.trim() || "استلام من الكافيه";
@@ -86,6 +154,8 @@ router.post("/orders", async (req, res) => {
         total,
         orderType: normalizedOrderType,
         tableNumber: normalizedTableNumber,
+        paymentMethod: normalizedPaymentMethod,
+        paymentReceiptUrl: normalizedReceiptUrl || null,
         status: "pending",
       })
       .returning();

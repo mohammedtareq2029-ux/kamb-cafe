@@ -37,6 +37,8 @@ interface AdminOrder {
   orderType:    'dine-in' | 'takeaway';
   tableNumber:  string;
   status:       'pending' | 'accepted' | 'rejected';
+  paymentMethod: 'cash' | 'instapay';
+  paymentReceiptUrl: string | null;
   createdAt:    string;
 }
 
@@ -331,6 +333,20 @@ function OrderCard({
                     <p className="text-white font-bold text-sm mt-0.5 leading-snug">{order.address}</p>
                   </div>
                 </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="text-[#fbbf24] text-sm mt-0.5 flex-shrink-0">⚡</span>
+                  <div>
+                    <p className="text-[#475569] text-[10px] font-bold uppercase tracking-wider">طريقة الدفع</p>
+                    <p className="text-white font-bold text-sm mt-0.5">
+                      {order.paymentMethod === 'instapay' ? 'InstaPay' : 'نقداً'}
+                    </p>
+                    {order.paymentMethod === 'instapay' && order.paymentReceiptUrl && (
+                      <a href={order.paymentReceiptUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-amber-300 text-xs font-bold underline mt-1">
+                        <Eye className="w-3 h-3" /> عرض إيصال الدفع
+                      </a>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Items */}
@@ -445,6 +461,18 @@ function NewOrderModal({
           <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#38bdf8]/10 border border-[#38bdf8]/25 text-[#7dd3fc] text-xs font-bold">
             {order.orderType === 'dine-in' ? `داخل الكافيه · طاولة ${order.tableNumber || '—'}` : 'تيك أواي'}
           </div>
+          <div className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl border text-xs font-bold ${
+            order.paymentMethod === 'instapay'
+              ? 'bg-amber-500/10 border-amber-400/30 text-amber-300'
+              : 'bg-emerald-500/10 border-emerald-400/30 text-emerald-300'
+          }`}>
+            <span>{order.paymentMethod === 'instapay' ? '⚡ الدفع عبر InstaPay' : '💵 الدفع نقداً عند الاستلام'}</span>
+            {order.paymentMethod === 'instapay' && order.paymentReceiptUrl && (
+              <a href={order.paymentReceiptUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline hover:text-white">
+                <Eye className="w-3.5 h-3.5" /> مراجعة الإيصال
+              </a>
+            )}
+          </div>
 
           {/* Items list */}
           <div className="rounded-xl bg-[#0a1628] border border-[#1e3a5f] overflow-hidden">
@@ -551,8 +579,9 @@ export default function Admin() {
     phone: string; phone2: string; address: string;
     locationUrl: string; instagramUrl: string; facebookUrl: string;
     openTime: string; closeTime: string;
+    instapayNumber: string; instapayAddress: string;
   };
-  const [settingsForm, setSettingsForm]       = useState<SettingsForm>({ phone: '', phone2: '', address: '', locationUrl: '', instagramUrl: '', facebookUrl: '', openTime: '10:00', closeTime: '00:00' });
+  const [settingsForm, setSettingsForm]       = useState<SettingsForm>({ phone: '', phone2: '', address: '', locationUrl: '', instagramUrl: '', facebookUrl: '', openTime: '10:00', closeTime: '00:00', instapayNumber: '', instapayAddress: '' });
   const [settingsSaved, setSettingsSaved]     = useState<SettingsForm | null>(null);
   const [settingsDirty, setSettingsDirty]     = useState(false);
   const [settingsSaving, setSettingsSaving]   = useState(false);
@@ -632,6 +661,8 @@ export default function Admin() {
             facebookUrl:  data.settings.facebookUrl  ?? '',
             openTime:     data.settings.openTime     ?? '10:00',
             closeTime:    data.settings.closeTime    ?? '00:00',
+            instapayNumber: data.settings.instapayNumber ?? '',
+            instapayAddress: data.settings.instapayAddress ?? '',
           });
           setSettingsSaved(data.settings);
         }
@@ -1210,6 +1241,43 @@ export default function Admin() {
                     className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.1)] transition-all text-left"
                   />
                   <p className="text-[#334155] text-xs font-medium">اختياري — إذا أضفته سيصبح العنوان رابطاً قابلاً للضغط يفتح الخريطة.</p>
+                </div>
+              </div>
+
+              {/* InstaPay */}
+              <div className="px-6 py-5 border-t border-b border-[#1e3a5f] bg-gradient-to-l from-[#0a1628] to-[#0f2040]">
+                <div className="flex items-center gap-2">
+                  <span className="text-[#fbbf24] text-base">⚡</span>
+                  <span className="text-sm font-black text-[#94a3b8] uppercase tracking-wider">إعدادات InstaPay</span>
+                </div>
+              </div>
+              <div className="p-5 sm:p-6 space-y-4">
+                <p className="text-[#64748b] text-xs font-medium">
+                  تظهر هذه البيانات للعملاء عند اختيار الدفع عبر InstaPay.
+                </p>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-bold text-[#94a3b8]">رقم InstaPay</label>
+                    <input
+                      type="tel"
+                      dir="ltr"
+                      placeholder="01xxxxxxxxx"
+                      value={settingsForm.instapayNumber}
+                      onChange={e => onSettingsChange('instapayNumber', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#fbbf24] focus:shadow-[0_0_0_4px_rgba(251,191,36,0.1)] transition-all text-left"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-bold text-[#94a3b8]">عنوان IPA</label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      placeholder="name@instapay"
+                      value={settingsForm.instapayAddress}
+                      onChange={e => onSettingsChange('instapayAddress', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#fbbf24] focus:shadow-[0_0_0_4px_rgba(251,191,36,0.1)] transition-all text-left"
+                    />
+                  </div>
                 </div>
               </div>
 
