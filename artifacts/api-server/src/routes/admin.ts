@@ -164,7 +164,7 @@ router.patch("/orders/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const { status } = req.body as { status?: string };
-    if (!["accepted", "rejected", "pending"].includes(status ?? "")) {
+    if (!["accepted", "rejected", "pending", "preparing", "completed", "cancelled"].includes(status ?? "")) {
       res.status(400).json({ error: "حالة غير صالحة" });
       return;
     }

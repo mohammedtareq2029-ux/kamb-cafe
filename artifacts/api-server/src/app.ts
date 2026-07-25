@@ -37,6 +37,16 @@ const uploadsDir = path.join(process.cwd(), "public", "uploads");
 fs.mkdirSync(uploadsDir, { recursive: true });
 app.use("/api/uploads", express.static(uploadsDir));
 
+// Strict no-cache for all /api GET responses
+app.use("/api", (req, res, next) => {
+  if (req.method === "GET") {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private, max-age=0");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+  }
+  next();
+});
+
 app.use("/api", router);
 
 export default app;

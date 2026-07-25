@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Lock, LogOut, Save, RotateCcw, CheckCircle2,
+  Lock, LogOut, Save, RotateCcw, CheckCircle2, CheckCircle,
   ShieldCheck, Coffee, AlertTriangle, Eye, EyeOff,
   Bell, BellOff, Package, Check, X, Phone, MapPin,
   User, Clock, ShoppingBag, ChevronDown, ChevronUp,
@@ -37,7 +37,7 @@ interface AdminOrder {
   orderType:    'dine-in' | 'takeaway' | 'delivery';
   tableNumber:  string | null;
   deliveryFee:  number;
-  status:       'pending' | 'accepted' | 'rejected';
+  status:       'pending' | 'accepted' | 'rejected' | 'preparing' | 'completed' | 'cancelled';
   paymentMethod: 'cash' | 'instapay';
   paymentReceiptUrl: string | null;
   createdAt:    string;
@@ -216,14 +216,25 @@ function printOrderReceipt(order: AdminOrder) {
   receiptWindow.focus();
 }
 
+// ─── WhatsApp helper ──────────────────────────────────────────────────────────
+function toWhatsAppNumber(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.startsWith('20')) return digits;
+  if (digits.startsWith('0'))  return `20${digits.slice(1)}`;
+  return `20${digits}`;
+}
+
 // ─── Status badge ─────────────────────────────────────────────────────────────
 function StatusBadge({ status }: { status: AdminOrder['status'] }) {
-  const map = {
-    pending:  { label: 'قيد الانتظار', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
-    accepted: { label: 'مقبول',        cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
-    rejected: { label: 'مرفوض',        cls: 'bg-red-500/15 text-red-400 border-red-500/30' },
+  const map: Record<AdminOrder['status'], { label: string; cls: string }> = {
+    pending:   { label: 'قيد الانتظار', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
+    accepted:  { label: 'مقبول',        cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
+    rejected:  { label: 'مرفوض',        cls: 'bg-red-500/15 text-red-400 border-red-500/30' },
+    preparing: { label: 'جاري التحضير', cls: 'bg-blue-500/15 text-blue-400 border-blue-500/30' },
+    completed: { label: 'مكتمل',        cls: 'bg-teal-500/15 text-teal-400 border-teal-500/30' },
+    cancelled: { label: 'ملغي',         cls: 'bg-slate-500/15 text-slate-400 border-slate-500/30' },
   };
-  const { label, cls } = map[status];
+  const { label, cls } = map[status] ?? map['pending'];
   return (
     <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${cls}`}>
       {label}
@@ -234,13 +245,11 @@ function StatusBadge({ status }: { status: AdminOrder['status'] }) {
 // ─── Order Card ───────────────────────────────────────────────────────────────
 function OrderCard({
   order,
-  onAccept,
-  onReject,
+  onStatusChange,
   updating,
 }: {
   order: AdminOrder;
-  onAccept: (id: number) => void;
-  onReject: (id: number) => void;
+  onStatusChange: (id: number, status: AdminOrder['status']) => void;
   updating: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
@@ -252,11 +261,11 @@ function OrderCard({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.18 } }}
       className={`rounded-2xl border overflow-hidden shadow-[0_6px_24px_rgba(0,0,0,0.25)] transition-colors ${
-        order.status === 'pending'
-          ? 'bg-[#0f2040] border-[#38bdf8]/40'
-          : order.status === 'accepted'
-          ? 'bg-[#0f2040] border-emerald-500/30'
-          : 'bg-[#0f2040] border-red-500/20 opacity-70'
+        order.status === 'pending'   ? 'bg-[#0f2040] border-[#38bdf8]/40' :
+        order.status === 'accepted'  ? 'bg-[#0f2040] border-emerald-500/30' :
+        order.status === 'preparing' ? 'bg-[#0f2040] border-blue-500/30' :
+        order.status === 'completed' ? 'bg-[#0f2040] border-teal-500/20 opacity-80' :
+        'bg-[#0f2040] border-red-500/20 opacity-70'
       }`}
     >
       {/* Card header */}
@@ -324,7 +333,15 @@ function OrderCard({
                   <Phone className="w-4 h-4 text-[#38bdf8] mt-0.5 flex-shrink-0" />
                   <div>
                     <p className="text-[#475569] text-[10px] font-bold uppercase tracking-wider">الهاتف</p>
-                    <p className="text-white font-bold text-sm mt-0.5 font-mono" dir="ltr">{order.phone}</p>
+                    <a
+                      href={`https://wa.me/${toWhatsAppNumber(order.phone)}`}
+                      target="_blank" rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-emerald-400 font-bold text-sm mt-0.5 font-mono hover:text-emerald-300 transition-colors"
+                      dir="ltr"
+                    >
+                      {order.phone}
+                      <svg className="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.555 4.116 1.527 5.845L0 24l6.335-1.505A11.955 11.955 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.782 9.782 0 01-5.034-1.395l-.361-.214-3.741.888.937-3.648-.236-.374A9.755 9.755 0 012.182 12C2.182 6.58 6.58 2.182 12 2.182S21.818 6.58 21.818 12 17.42 21.818 12 21.818z"/></svg>
+                    </a>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -385,24 +402,46 @@ function OrderCard({
                 </div>
               </div>
 
-              {/* Action buttons — only for pending orders */}
+              {/* Action buttons */}
               {order.status === 'pending' && (
                 <div className="flex gap-3">
-                  <button
-                    onClick={() => onAccept(order.id)}
-                    disabled={updating}
-                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-black text-sm shadow-[0_4px_16px_rgba(16,185,129,0.35)] hover:shadow-[0_6px_22px_rgba(16,185,129,0.5)] hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none"
-                  >
+                  <button onClick={() => onStatusChange(order.id, 'accepted')} disabled={updating}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-black text-sm shadow-[0_4px_16px_rgba(16,185,129,0.35)] hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none">
                     {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                     قبول الطلب
                   </button>
-                  <button
-                    onClick={() => onReject(order.id)}
-                    disabled={updating}
-                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-[#0a1628] border-2 border-red-500/40 text-red-400 font-black text-sm hover:bg-red-500/10 hover:border-red-500/70 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none"
-                  >
+                  <button onClick={() => onStatusChange(order.id, 'rejected')} disabled={updating}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-[#0a1628] border-2 border-red-500/40 text-red-400 font-black text-sm hover:bg-red-500/10 hover:border-red-500/70 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none">
                     {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
                     رفض الطلب
+                  </button>
+                </div>
+              )}
+              {order.status === 'accepted' && (
+                <div className="flex gap-3">
+                  <button onClick={() => onStatusChange(order.id, 'preparing')} disabled={updating}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 text-white font-black text-sm shadow-[0_4px_16px_rgba(59,130,246,0.35)] hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none">
+                    {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <span className="text-base">👨‍🍳</span>}
+                    جاري التحضير
+                  </button>
+                  <button onClick={() => onStatusChange(order.id, 'cancelled')} disabled={updating}
+                    className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-red-500/40 text-red-400 font-bold text-sm hover:bg-red-500/10 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none">
+                    {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
+                    إلغاء
+                  </button>
+                </div>
+              )}
+              {order.status === 'preparing' && (
+                <div className="flex gap-3">
+                  <button onClick={() => onStatusChange(order.id, 'completed')} disabled={updating}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-teal-500 to-teal-600 text-white font-black text-sm shadow-[0_4px_16px_rgba(20,184,166,0.35)] hover:-translate-y-0.5 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none">
+                    {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+                    تم الاكتمال
+                  </button>
+                  <button onClick={() => onStatusChange(order.id, 'cancelled')} disabled={updating}
+                    className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-red-500/40 text-red-400 font-bold text-sm hover:bg-red-500/10 active:scale-95 transition-all disabled:opacity-60 disabled:pointer-events-none">
+                    {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
+                    إلغاء
                   </button>
                 </div>
               )}
@@ -461,17 +500,24 @@ function NewOrderModal({
         {/* Order details */}
         <div className="px-6 py-4 space-y-3">
           <div className="grid grid-cols-3 gap-3">
-            {[
-              { icon: User,   label: 'الاسم',   value: order.customerName },
-              { icon: Phone,  label: 'الهاتف',  value: order.phone },
-              { icon: MapPin, label: 'العنوان', value: order.address },
-            ].map(({ icon: Icon, label, value }) => (
-              <div key={label} className="flex flex-col gap-1 p-3 rounded-xl bg-[#0a1628] border border-[#1e3a5f]">
-                <Icon className="w-3.5 h-3.5 text-[#38bdf8]" />
-                <p className="text-[#475569] text-[9px] font-bold uppercase tracking-wider">{label}</p>
-                <p className="text-white font-bold text-xs leading-snug break-all">{value}</p>
-              </div>
-            ))}
+            <div className="flex flex-col gap-1 p-3 rounded-xl bg-[#0a1628] border border-[#1e3a5f]">
+              <User className="w-3.5 h-3.5 text-[#38bdf8]" />
+              <p className="text-[#475569] text-[9px] font-bold uppercase tracking-wider">الاسم</p>
+              <p className="text-white font-bold text-xs leading-snug break-all">{order.customerName}</p>
+            </div>
+            <div className="flex flex-col gap-1 p-3 rounded-xl bg-[#0a1628] border border-[#1e3a5f]">
+              <Phone className="w-3.5 h-3.5 text-[#38bdf8]" />
+              <p className="text-[#475569] text-[9px] font-bold uppercase tracking-wider">الهاتف</p>
+              <a href={`https://wa.me/${toWhatsAppNumber(order.phone)}`} target="_blank" rel="noopener noreferrer"
+                className="text-emerald-400 font-bold text-xs leading-snug break-all hover:text-emerald-300 transition-colors" dir="ltr">
+                {order.phone} 💬
+              </a>
+            </div>
+            <div className="flex flex-col gap-1 p-3 rounded-xl bg-[#0a1628] border border-[#1e3a5f]">
+              <MapPin className="w-3.5 h-3.5 text-[#38bdf8]" />
+              <p className="text-[#475569] text-[9px] font-bold uppercase tracking-wider">العنوان</p>
+              <p className="text-white font-bold text-xs leading-snug break-all">{order.address}</p>
+            </div>
           </div>
           <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#38bdf8]/10 border border-[#38bdf8]/25 text-[#7dd3fc] text-xs font-bold">
             {order.orderType === 'dine-in' ? `داخل الكافيه · طاولة ${order.tableNumber || '—'}` : order.orderType === 'delivery' ? '🛵 توصيل' : 'تيك أواي'}
@@ -742,7 +788,7 @@ export default function Admin() {
   }, [authed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Order status update ───────────────────────────────────────────────────
-  const updateStatus = useCallback(async (id: number, status: 'accepted' | 'rejected', fromModal = false) => {
+  const updateStatus = useCallback(async (id: number, status: AdminOrder['status'], fromModal = false) => {
     setUpdatingId(id);
     try {
       await adminFetch(`/orders/${id}`, {
@@ -750,10 +796,15 @@ export default function Admin() {
         body: JSON.stringify({ status }),
       }, doLogout);
       setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
-      addToast(
-        status === 'accepted' ? `✅ تم قبول طلب #${id}` : `❌ تم رفض طلب #${id}`,
-        status === 'accepted' ? 'success' : 'warning',
-      );
+      const toastMsg: Record<AdminOrder['status'], string> = {
+        accepted:  `✅ تم قبول طلب #${id}`,
+        rejected:  `❌ تم رفض طلب #${id}`,
+        preparing: `👨‍🍳 جاري تحضير طلب #${id}`,
+        completed: `🎉 اكتمل طلب #${id}`,
+        cancelled: `🚫 تم إلغاء طلب #${id}`,
+        pending:   `⏳ طلب #${id} قيد الانتظار`,
+      };
+      addToast(toastMsg[status], ['accepted','preparing','completed'].includes(status) ? 'success' : 'warning');
       if (fromModal) {
         setNotifQueue(prev => prev.filter(o => o.id !== id));
       }
@@ -1144,8 +1195,7 @@ export default function Admin() {
                         key={order.id}
                         order={order}
                         updating={updatingId === order.id}
-                        onAccept={id => updateStatus(id, 'accepted')}
-                        onReject={id => updateStatus(id, 'rejected')}
+                        onStatusChange={(id, status) => updateStatus(id, status)}
                       />
                     ))}
                   </AnimatePresence>
@@ -1165,8 +1215,7 @@ export default function Admin() {
                         key={order.id}
                         order={order}
                         updating={updatingId === order.id}
-                        onAccept={id => updateStatus(id, 'accepted')}
-                        onReject={id => updateStatus(id, 'rejected')}
+                        onStatusChange={(id, status) => updateStatus(id, status)}
                       />
                     ))}
                   </AnimatePresence>
