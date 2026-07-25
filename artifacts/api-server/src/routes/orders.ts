@@ -5,6 +5,30 @@ import { requireAuth } from "../middleware/auth";
 
 const router = Router();
 
+const PHONE_PATTERN = /^[+]?[0-9٠-٩][0-9٠-٩\s().-]{7,19}$/;
+
+function isValidOrderItem(item: unknown): item is {
+  name: string;
+  nameEn?: string;
+  price: number;
+  qty: number;
+} {
+  if (!item || typeof item !== "object") return false;
+  const value = item as Record<string, unknown>;
+  return (
+    typeof value.name === "string" &&
+    value.name.trim().length > 0 &&
+    (value.nameEn === undefined || typeof value.nameEn === "string") &&
+    typeof value.price === "number" &&
+    Number.isFinite(value.price) &&
+    value.price > 0 &&
+    Number.isInteger(value.price) &&
+    typeof value.qty === "number" &&
+    Number.isInteger(value.qty) &&
+    value.qty > 0
+  );
+}
+
 // POST /api/orders
 router.post("/orders", async (req, res) => {
   try {
@@ -17,24 +41,51 @@ router.post("/orders", async (req, res) => {
       orderType?: string;
       tableNumber?: string;
     };
-    if (!customerName?.trim() || !phone?.trim() || !address?.trim()) {
-      res.status(400).json({ error: "الاسم ورقم الهاتف والعنوان مطلوبة" });
+    if (!customerName?.trim() || !phone?.trim()) {
+      res.status(400).json({ error: "الاسم ورقم الهاتف مطلوبان" });
       return;
     }
-    if (!Array.isArray(items) || typeof total !== "number" || total < 0) {
+    if (!PHONE_PATTERN.test(phone.trim())) {
+      res.status(400).json({ error: "رقم الهاتف غير صالح" });
+      return;
+    }
+    if (
+      !Array.isArray(items) ||
+      items.length === 0 ||
+      !items.every(isValidOrderItem) ||
+      typeof total !== "number" ||
+      !Number.isFinite(total) ||
+      !Number.isInteger(total) ||
+      total <= 0
+    ) {
       res.status(400).json({ error: "تفاصيل الطلب أو الإجمالي غير صالحة" });
       return;
     }
+    const normalizedOrderType = orderType === "dine-in" || orderType === "takeaway"
+      ? orderType
+      : null;
+    if (!normalizedOrderType) {
+      res.status(400).json({ error: "يجب اختيار نوع الطلب" });
+      return;
+    }
+    const normalizedTableNumber = typeof tableNumber === "string" ? tableNumber.trim() : "";
+    if (normalizedOrderType === "dine-in" && !normalizedTableNumber) {
+      res.status(400).json({ error: "رقم الطاولة مطلوب للطلب داخل الكافيه" });
+      return;
+    }
+    const normalizedAddress = normalizedOrderType === "dine-in"
+      ? `داخل الكافيه${address?.trim() ? ` — ${address.trim()}` : ""}`
+      : address?.trim() || "استلام من الكافيه";
     const [newOrder] = await db
       .insert(orders)
       .values({
         customerName: customerName.trim(),
         phone: phone.trim(),
-        address: address.trim(),
+        address: normalizedAddress,
         items,
         total,
-        orderType: orderType === "dine-in" ? "dine-in" : "takeaway",
-        tableNumber: typeof tableNumber === "string" ? tableNumber.trim() : "",
+        orderType: normalizedOrderType,
+        tableNumber: normalizedTableNumber,
         status: "pending",
       })
       .returning();

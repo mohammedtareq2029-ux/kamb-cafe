@@ -7,6 +7,7 @@ import {
   User, Clock, ShoppingBag, ChevronDown, ChevronUp,
   Loader2, Instagram, Facebook, Link, Settings,
   Plus, Pencil, Trash2, UploadCloud,
+  Printer,
 } from 'lucide-react';
 import {
   DEFAULT_MENU,
@@ -33,6 +34,8 @@ interface AdminOrder {
   address:      string;
   items:        OrderItem[];
   total:        number;
+  orderType:    'dine-in' | 'takeaway';
+  tableNumber:  string;
   status:       'pending' | 'accepted' | 'rejected';
   createdAt:    string;
 }
@@ -156,6 +159,60 @@ function formatDate(iso: string) {
   return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
 }
 
+function escapeReceiptText(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function printOrderReceipt(order: AdminOrder) {
+  const receiptWindow = window.open('', '_blank', 'width=420,height=720');
+  if (!receiptWindow) return;
+  const items = Array.isArray(order.items) ? order.items : [];
+  const typeLabel = order.orderType === 'dine-in'
+    ? `داخل الكافيه — طاولة ${escapeReceiptText(order.tableNumber || '—')}`
+    : 'تيك أواي';
+  receiptWindow.document.write(`<!doctype html>
+    <html lang="ar" dir="rtl">
+      <head>
+        <meta charset="utf-8" />
+        <title>إيصال طلب #${escapeReceiptText(order.id)}</title>
+        <style>
+          @page { size: 80mm auto; margin: 5mm; }
+          * { box-sizing: border-box; }
+          body { margin: 0; color: #111827; font-family: Arial, sans-serif; font-size: 13px; }
+          header { text-align: center; border-bottom: 1px dashed #6b7280; padding-bottom: 10px; margin-bottom: 10px; }
+          h1 { margin: 0 0 4px; font-size: 22px; }
+          p { margin: 3px 0; }
+          .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+          .type { margin: 10px 0; padding: 8px; border: 1px solid #d1d5db; font-weight: bold; text-align: center; }
+          .item { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 7px 0; border-bottom: 1px dotted #d1d5db; }
+          .total { display: flex; justify-content: space-between; font-size: 17px; font-weight: bold; padding-top: 10px; }
+          footer { text-align: center; border-top: 1px dashed #6b7280; margin-top: 14px; padding-top: 10px; font-size: 11px; }
+        </style>
+      </head>
+      <body>
+        <header><h1>KAMB Cafe</h1><p>إيصال المطبخ / الباريستا</p></header>
+        <div class="meta"><span>طلب #${escapeReceiptText(order.id)}</span><span>${escapeReceiptText(formatTime(order.createdAt))}</span></div>
+        <p><strong>الاسم:</strong> ${escapeReceiptText(order.customerName || '—')}</p>
+        <p><strong>الهاتف:</strong> ${escapeReceiptText(order.phone || '—')}</p>
+        <div class="type">${typeLabel}</div>
+        ${order.orderType !== 'dine-in' ? `<p><strong>العنوان:</strong> ${escapeReceiptText(order.address || '—')}</p>` : ''}
+        <section>
+          ${items.map(item => `<div class="item"><span>${escapeReceiptText(item.name)}</span><span>×${escapeReceiptText(item.qty)}</span><strong>${escapeReceiptText(item.price * item.qty)} ج.م</strong></div>`).join('')}
+        </section>
+        <div class="total"><span>الإجمالي</span><span>${escapeReceiptText(order.total)} ج.م</span></div>
+        <footer>شكراً لطلبكم من KAMB Cafe</footer>
+        <script>window.onload = () => { window.print(); window.onafterprint = () => window.close(); };</script>
+      </body>
+    </html>`);
+  receiptWindow.document.close();
+  receiptWindow.focus();
+}
+
 // ─── Status badge ─────────────────────────────────────────────────────────────
 function StatusBadge({ status }: { status: AdminOrder['status'] }) {
   const map = {
@@ -247,6 +304,18 @@ function OrderCard({
                     <p className="text-[#475569] text-[10px] font-bold uppercase tracking-wider">الاسم</p>
                     <p className="text-white font-bold text-sm mt-0.5">{order.customerName || '—'}</p>
                   </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#38bdf8]/10 border border-[#38bdf8]/25 text-[#7dd3fc] text-xs font-bold">
+                    {order.orderType === 'dine-in' ? `داخل الكافيه · طاولة ${order.tableNumber || '—'}` : 'تيك أواي'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => printOrderReceipt(order)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0a1628] border border-[#1e3a5f] text-[#94a3b8] text-xs font-bold hover:border-[#38bdf8] hover:text-[#38bdf8] transition-colors"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> طباعة إيصال
+                  </button>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <Phone className="w-4 h-4 text-[#38bdf8] mt-0.5 flex-shrink-0" />
@@ -373,6 +442,9 @@ function NewOrderModal({
               </div>
             ))}
           </div>
+          <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#38bdf8]/10 border border-[#38bdf8]/25 text-[#7dd3fc] text-xs font-bold">
+            {order.orderType === 'dine-in' ? `داخل الكافيه · طاولة ${order.tableNumber || '—'}` : 'تيك أواي'}
+          </div>
 
           {/* Items list */}
           <div className="rounded-xl bg-[#0a1628] border border-[#1e3a5f] overflow-hidden">
@@ -391,7 +463,14 @@ function NewOrderModal({
         </div>
 
         {/* Action buttons */}
-        <div className="px-6 pb-6 flex gap-3">
+        <div className="px-6 pb-6 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => printOrderReceipt(order)}
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#0a1628] border border-[#1e3a5f] text-[#94a3b8] font-bold hover:border-[#38bdf8] hover:text-[#38bdf8] transition-colors"
+          >
+            <Printer className="w-4 h-4" /> طباعة إيصال للمطبخ
+          </button>
           <button
             onClick={() => onAccept(order.id)}
             disabled={updating}
@@ -576,16 +655,20 @@ export default function Admin() {
           const maxId = Math.max(...newOrders.map(o => o.id));
           lastMaxIdRef.current = maxId;
 
-          setOrders(prev => {
+           const existingIds = new Set(orders.map(o => o.id));
+           const freshOrders = newOrders.filter(o => !existingIds.has(o.id));
+           setOrders(prev => {
             const existingIds = new Set(prev.map(o => o.id));
             const fresh = newOrders.filter(o => !existingIds.has(o.id));
             return fresh.length > 0 ? [...fresh, ...prev] : prev;
           });
 
           // Queue notifications for truly new orders
-          setNotifQueue(prev => [...prev, ...newOrders]);
+           if (freshOrders.length > 0) {
+             setNotifQueue(prev => [...prev, ...freshOrders]);
+           }
 
-          if (soundEnabled) playChime();
+           if (soundEnabled && freshOrders.length > 0) playChime();
         }
       } catch { /* silent — polling failures shouldn't interrupt the UI */ }
     }, POLL_MS);

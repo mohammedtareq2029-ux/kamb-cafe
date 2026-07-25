@@ -9,6 +9,7 @@ import OrderHistory from '@/components/OrderHistory';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface CartItem { name: string; nameEn: string; price: number; qty: number }
+type OrderType = 'dine-in' | 'takeaway';
 type CheckoutStep = 'cart' | 'form' | 'success';
 
 export interface DbProduct {
@@ -88,7 +89,9 @@ export default function Home() {
   });
   const [cartOpen, setCartOpen]       = useState(false);
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('cart');
-  const [form, setForm]               = useState({ name: '', phone: '', address: '' });
+  const [form, setForm]               = useState({
+    name: '', phone: '', address: '', orderType: 'takeaway' as OrderType, tableNumber: '',
+  });
   const [formErrors, setFormErrors]   = useState<Record<string, string>>({});
   const [justAdded, setJustAdded]     = useState<string | null>(null);
 
@@ -200,8 +203,15 @@ export default function Home() {
   function validateForm() {
     const errors: Record<string, string> = {};
     if (!form.name.trim())    errors.name    = isEn ? 'Name is required'          : 'الاسم مطلوب';
-    if (!form.phone.trim())   errors.phone   = isEn ? 'Phone number is required'   : 'رقم الهاتف مطلوب';
-    if (!form.address.trim()) errors.address = isEn ? 'Address is required'        : 'العنوان مطلوب';
+    if (!/^[+]?[0-9٠-٩][0-9٠-٩\s().-]{7,19}$/.test(form.phone.trim())) {
+      errors.phone = isEn ? 'Enter a valid phone number' : 'أدخل رقم هاتف صحيح';
+    }
+    if (form.orderType === 'dine-in' && !form.tableNumber.trim()) {
+      errors.tableNumber = isEn ? 'Table number is required' : 'رقم الطاولة مطلوب';
+    }
+    if (cart.length === 0 || cartTotal <= 0) {
+      errors.items = isEn ? 'Your cart is empty' : 'السلة فارغة';
+    }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   }
@@ -221,6 +231,8 @@ export default function Home() {
           address:      form.address,
           items:        cart,
           total:        cartTotal,
+          orderType:    form.orderType,
+          tableNumber:  form.orderType === 'dine-in' ? form.tableNumber : '',
         }),
       });
       if (!res.ok) {
@@ -235,7 +247,7 @@ export default function Home() {
       }
       setCheckoutStep('success');
       clearCart();
-      setForm({ name: '', phone: '', address: '' });
+      setForm({ name: '', phone: '', address: '', orderType: 'takeaway', tableNumber: '' });
       setFormErrors({});
     } catch (err: any) {
       setSubmitError(err?.message ?? 'حدث خطأ في إرسال الطلب');
@@ -786,7 +798,7 @@ export default function Home() {
                   )}
                   <h2 className="text-xl font-black text-[#0c2d4a]">
                     {checkoutStep === 'cart'    && 'سلة طلباتك 🛒'}
-                    {checkoutStep === 'form'    && 'بيانات التوصيل 🏠'}
+                    {checkoutStep === 'form'    && 'بيانات الطلب 🧾'}
                     {checkoutStep === 'success' && 'تم الطلب! ✅'}
                   </h2>
                 </div>
@@ -943,16 +955,67 @@ export default function Home() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="block text-sm font-bold text-[#0c2d4a]">عنوان التوصيل *</label>
+                        <label className="block text-sm font-bold text-[#0c2d4a]">
+                          {form.orderType === 'takeaway' ? 'ملاحظات الطلب (اختياري)' : 'ملاحظات الطلب (اختياري)'}
+                        </label>
                         <textarea
                           rows={3}
-                          placeholder="الشارع، الحي، المدينة..."
+                          placeholder="أي ملاحظات إضافية؟"
                           value={form.address}
                           onChange={e => { setForm(f => ({ ...f, address: e.target.value })); setFormErrors(er => ({ ...er, address: '' })); }}
                           className={`w-full px-4 py-3.5 rounded-2xl border-2 text-[#0c2d4a] font-semibold bg-[#f8fcff] placeholder:text-[#94a3b8] placeholder:font-normal focus:outline-none focus:border-[#38bdf8] focus:shadow-[0_0_0_4px_rgba(56,189,248,0.12)] transition-all resize-none ${formErrors.address ? 'border-red-300 bg-red-50' : 'border-[#bae6fd]'}`}
                         />
                         {formErrors.address && <p className="text-red-400 text-xs font-semibold">{formErrors.address}</p>}
                       </div>
+
+                      <div className="space-y-2">
+                        <label className="block text-sm font-bold text-[#0c2d4a]">نوع الطلب *</label>
+                        <div className="grid grid-cols-2 gap-3">
+                          {([
+                            { value: 'takeaway' as OrderType, title: 'تيك أواي', subtitle: 'استلام من الكافيه', icon: '🥡' },
+                            { value: 'dine-in' as OrderType, title: 'داخل الكافيه', subtitle: 'تناول على الطاولة', icon: '🪑' },
+                          ]).map(option => {
+                            const selected = form.orderType === option.value;
+                            return (
+                              <button
+                                key={option.value}
+                                type="button"
+                                onClick={() => {
+                                  setForm(f => ({ ...f, orderType: option.value }));
+                                  setFormErrors(er => ({ ...er, address: '', tableNumber: '' }));
+                                }}
+                                className={`text-right p-3.5 rounded-2xl border-2 transition-all ${
+                                  selected
+                                    ? 'border-[#38bdf8] bg-[#e0f2fe] shadow-[0_0_0_3px_rgba(56,189,248,0.12)]'
+                                    : 'border-[#bae6fd] bg-white hover:bg-[#f0f9ff]'
+                                }`}
+                              >
+                                <span className="text-xl">{option.icon}</span>
+                                <span className="block mt-1 font-black text-[#0c2d4a] text-sm">{option.title}</span>
+                                <span className="block text-[#64748b] text-[11px] font-medium">{option.subtitle}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {form.orderType === 'dine-in' && (
+                        <div className="space-y-1.5">
+                          <label className="block text-sm font-bold text-[#0c2d4a]">رقم الطاولة *</label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="مثال: 12"
+                            value={form.tableNumber}
+                            onChange={e => {
+                              setForm(f => ({ ...f, tableNumber: e.target.value }));
+                              setFormErrors(er => ({ ...er, tableNumber: '' }));
+                            }}
+                            className={`w-full px-4 py-3.5 rounded-2xl border-2 text-[#0c2d4a] font-semibold bg-[#f8fcff] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#38bdf8] transition-all ${formErrors.tableNumber ? 'border-red-300 bg-red-50' : 'border-[#bae6fd]'}`}
+                          />
+                          {formErrors.tableNumber && <p className="text-red-400 text-xs font-semibold">{formErrors.tableNumber}</p>}
+                        </div>
+                      )}
 
                       <div className="space-y-1.5">
                         <label className="block text-sm font-bold text-[#0c2d4a]">طريقة الدفع</label>
