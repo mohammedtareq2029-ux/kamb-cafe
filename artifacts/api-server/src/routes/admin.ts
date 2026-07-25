@@ -247,8 +247,9 @@ router.put("/settings", async (req, res) => {
 
     res.json({ settings: updated });
   } catch (err) {
+    console.error("Admin Settings Save Error:", err);
     (req as any).log?.error?.(err, "admin update settings error");
-    res.status(500).json({ error: "خطأ في حفظ الإعدادات" });
+    res.status(500).json({ error: err instanceof Error ? err.message : "خطأ في حفظ الإعدادات" });
   }
 });
 

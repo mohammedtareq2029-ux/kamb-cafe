@@ -34,8 +34,9 @@ interface AdminOrder {
   address:      string;
   items:        OrderItem[];
   total:        number;
-  orderType:    'dine-in' | 'takeaway';
-  tableNumber:  string;
+  orderType:    'dine-in' | 'takeaway' | 'delivery';
+  tableNumber:  string | null;
+  deliveryFee:  number;
   status:       'pending' | 'accepted' | 'rejected';
   paymentMethod: 'cash' | 'instapay';
   paymentReceiptUrl: string | null;
@@ -309,7 +310,7 @@ function OrderCard({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#38bdf8]/10 border border-[#38bdf8]/25 text-[#7dd3fc] text-xs font-bold">
-                    {order.orderType === 'dine-in' ? `داخل الكافيه · طاولة ${order.tableNumber || '—'}` : 'تيك أواي'}
+                    {order.orderType === 'dine-in' ? `داخل الكافيه · طاولة ${order.tableNumber || '—'}` : order.orderType === 'delivery' ? '🛵 توصيل' : 'تيك أواي'}
                   </span>
                   <button
                     type="button"
@@ -341,8 +342,8 @@ function OrderCard({
                       {order.paymentMethod === 'instapay' ? 'InstaPay' : 'نقداً'}
                     </p>
                     {order.paymentMethod === 'instapay' && order.paymentReceiptUrl && (
-                      <a href={order.paymentReceiptUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-amber-300 text-xs font-bold underline mt-1">
-                        <Eye className="w-3 h-3" /> عرض إيصال الدفع
+                      <a href={order.paymentReceiptUrl} target="_blank" rel="noopener noreferrer" className="block mt-2 rounded-lg overflow-hidden border border-amber-400/30 hover:border-amber-400/70 transition-colors">
+                        <img src={order.paymentReceiptUrl} alt="إيصال الدفع" className="w-full max-h-32 object-cover" />
                       </a>
                     )}
                   </div>
@@ -364,9 +365,23 @@ function OrderCard({
                     </div>
                   ))}
                 </div>
-                <div className="flex items-center justify-between px-4 py-3 bg-[#38bdf8]/5 border-t border-[#1e3a5f]">
-                  <span className="text-[#94a3b8] font-bold text-sm">الإجمالي</span>
-                  <span className="text-[#38bdf8] font-black text-lg">{order.total} ج.م</span>
+                <div className="border-t border-[#1e3a5f]">
+                  {order.orderType === 'delivery' && order.deliveryFee > 0 && (
+                    <div className="flex items-center justify-between px-4 py-2 bg-[#38bdf8]/3 text-xs">
+                      <span className="text-[#64748b] font-semibold">المنتجات</span>
+                      <span className="text-[#64748b]">{order.total - order.deliveryFee} ج.م</span>
+                    </div>
+                  )}
+                  {order.orderType === 'delivery' && order.deliveryFee > 0 && (
+                    <div className="flex items-center justify-between px-4 py-2 bg-[#38bdf8]/3 text-xs border-t border-[#1e3a5f]/40">
+                      <span className="text-[#64748b] font-semibold">رسوم التوصيل</span>
+                      <span className="text-[#fbbf24]">{order.deliveryFee} ج.م</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between px-4 py-3 bg-[#38bdf8]/5">
+                    <span className="text-[#94a3b8] font-bold text-sm">الإجمالي</span>
+                    <span className="text-[#38bdf8] font-black text-lg">{order.total} ج.م</span>
+                  </div>
                 </div>
               </div>
 
@@ -459,7 +474,7 @@ function NewOrderModal({
             ))}
           </div>
           <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#38bdf8]/10 border border-[#38bdf8]/25 text-[#7dd3fc] text-xs font-bold">
-            {order.orderType === 'dine-in' ? `داخل الكافيه · طاولة ${order.tableNumber || '—'}` : 'تيك أواي'}
+            {order.orderType === 'dine-in' ? `داخل الكافيه · طاولة ${order.tableNumber || '—'}` : order.orderType === 'delivery' ? '🛵 توصيل' : 'تيك أواي'}
           </div>
           <div className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl border text-xs font-bold ${
             order.paymentMethod === 'instapay'
@@ -473,6 +488,11 @@ function NewOrderModal({
               </a>
             )}
           </div>
+          {order.paymentMethod === 'instapay' && order.paymentReceiptUrl && (
+            <a href={order.paymentReceiptUrl} target="_blank" rel="noopener noreferrer" className="block rounded-xl overflow-hidden border border-amber-400/30 hover:border-amber-400/70 transition-colors">
+              <img src={order.paymentReceiptUrl} alt="إيصال الدفع" className="w-full max-h-40 object-cover" />
+            </a>
+          )}
 
           {/* Items list */}
           <div className="rounded-xl bg-[#0a1628] border border-[#1e3a5f] overflow-hidden">
@@ -483,7 +503,13 @@ function NewOrderModal({
                 <span className="text-[#38bdf8] font-black text-xs flex-shrink-0">{item.price * item.qty} ج.م</span>
               </div>
             ))}
-            <div className="flex items-center justify-between px-4 py-2.5 bg-[#38bdf8]/8">
+            {order.orderType === 'delivery' && order.deliveryFee > 0 && (
+              <div className="flex items-center justify-between px-4 py-2 border-t border-[#1e3a5f]/60 gap-2">
+                <span className="text-[#64748b] text-xs font-semibold flex-1">رسوم التوصيل</span>
+                <span className="text-[#fbbf24] font-black text-xs">{order.deliveryFee} ج.م</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between px-4 py-2.5 bg-[#38bdf8]/8 border-t border-[#1e3a5f]">
               <span className="text-[#94a3b8] font-bold text-sm">الإجمالي</span>
               <span className="text-[#38bdf8] font-black text-base">{order.total} ج.م</span>
             </div>
@@ -580,8 +606,9 @@ export default function Admin() {
     locationUrl: string; instagramUrl: string; facebookUrl: string;
     openTime: string; closeTime: string;
     instapayNumber: string; instapayAddress: string;
+    deliveryFee: string; freeDeliveryThreshold: string;
   };
-  const [settingsForm, setSettingsForm]       = useState<SettingsForm>({ phone: '', phone2: '', address: '', locationUrl: '', instagramUrl: '', facebookUrl: '', openTime: '10:00', closeTime: '00:00', instapayNumber: '', instapayAddress: '' });
+  const [settingsForm, setSettingsForm]       = useState<SettingsForm>({ phone: '', phone2: '', address: '', locationUrl: '', instagramUrl: '', facebookUrl: '', openTime: '10:00', closeTime: '00:00', instapayNumber: '', instapayAddress: '', deliveryFee: '0', freeDeliveryThreshold: '' });
   const [settingsSaved, setSettingsSaved]     = useState<SettingsForm | null>(null);
   const [settingsDirty, setSettingsDirty]     = useState(false);
   const [settingsSaving, setSettingsSaving]   = useState(false);
@@ -606,7 +633,12 @@ export default function Admin() {
     e.preventDefault();
     setSettingsSaving(true);
     try {
-      const data = await adminFetch('/settings', { method: 'PUT', body: JSON.stringify(settingsForm) }, doLogout);
+      const payload = {
+        ...settingsForm,
+        deliveryFee: settingsForm.deliveryFee === '' ? 0 : Number(settingsForm.deliveryFee),
+        freeDeliveryThreshold: settingsForm.freeDeliveryThreshold === '' ? null : Number(settingsForm.freeDeliveryThreshold),
+      };
+      const data = await adminFetch('/settings', { method: 'PUT', body: JSON.stringify(payload) }, doLogout);
       setSettingsSaved(data.settings);
       setSettingsDirty(false);
       addToast('تم حفظ إعدادات الكافيه ✅', 'success');
@@ -663,6 +695,8 @@ export default function Admin() {
             closeTime:    data.settings.closeTime    ?? '00:00',
             instapayNumber: data.settings.instapayNumber ?? '',
             instapayAddress: data.settings.instapayAddress ?? '',
+            deliveryFee: String(data.settings.deliveryFee ?? 0),
+            freeDeliveryThreshold: data.settings.freeDeliveryThreshold != null ? String(data.settings.freeDeliveryThreshold) : '',
           });
           setSettingsSaved(data.settings);
         }
@@ -1277,6 +1311,45 @@ export default function Admin() {
                       onChange={e => onSettingsChange('instapayAddress', e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#fbbf24] focus:shadow-[0_0_0_4px_rgba(251,191,36,0.1)] transition-all text-left"
                     />
+                  </div>
+                </div>
+              </div>
+
+              {/* Delivery Fee */}
+              <div className="px-6 py-5 border-t border-b border-[#1e3a5f] bg-gradient-to-l from-[#0a1628] to-[#0f2040]">
+                <div className="flex items-center gap-2">
+                  <span className="text-[#34d399] text-base">🛵</span>
+                  <span className="text-sm font-black text-[#94a3b8] uppercase tracking-wider">إعدادات التوصيل</span>
+                </div>
+              </div>
+              <div className="p-5 sm:p-6 space-y-4">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-bold text-[#94a3b8]">رسوم التوصيل (ج.م)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      dir="ltr"
+                      placeholder="0"
+                      value={settingsForm.deliveryFee}
+                      onChange={e => onSettingsChange('deliveryFee', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#34d399] focus:shadow-[0_0_0_4px_rgba(52,211,153,0.1)] transition-all text-left"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-bold text-[#94a3b8]">حد التوصيل المجاني (ج.م)
+                      <span className="text-[#334155] font-normal text-xs mr-1">(اختياري)</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      dir="ltr"
+                      placeholder="مثال: 200"
+                      value={settingsForm.freeDeliveryThreshold}
+                      onChange={e => onSettingsChange('freeDeliveryThreshold', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-[#0a1628] border-2 border-[#1e3a5f] text-white font-semibold placeholder:text-[#334155] focus:outline-none focus:border-[#34d399] focus:shadow-[0_0_0_4px_rgba(52,211,153,0.1)] transition-all text-left"
+                    />
+                    <p className="text-[#334155] text-xs font-medium">إذا أضفت قيمة، سيكون التوصيل مجانياً عند بلوغ هذا المبلغ.</p>
                   </div>
                 </div>
               </div>

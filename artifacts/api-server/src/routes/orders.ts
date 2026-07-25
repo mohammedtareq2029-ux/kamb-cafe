@@ -193,8 +193,9 @@ router.post("/orders", async (req, res) => {
       .returning();
     res.status(201).json({ order: newOrder });
   } catch (err) {
+    console.error("Order Creation Error:", err);
     (req as any).log?.error?.(err, "create order error");
-    res.status(500).json({ error: "فشل في تسجيل الطلب" });
+    res.status(500).json({ error: err instanceof Error ? err.message : "فشل في تسجيل الطلب" });
   }
 });
 

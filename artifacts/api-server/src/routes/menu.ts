@@ -17,6 +17,7 @@ router.get("/menu", async (_req, res) => {
 // GET /api/products
 router.get("/products", async (_req, res) => {
   try {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     const allProducts = await db.select().from(products).orderBy(products.sortOrder);
     res.json({ products: allProducts });
   } catch (err) {

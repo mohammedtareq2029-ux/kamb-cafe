@@ -7,6 +7,7 @@ const router = Router();
 // GET /api/settings
 router.get("/settings", async (_req, res) => {
   try {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     const [currentSettings] = await db.select().from(shopSettings).limit(1);
     res.json({ settings: currentSettings || {} });
   } catch (err) {
