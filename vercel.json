@@ -1,5 +1,11 @@
 {
   "buildCommand": "pnpm run build",
   "outputDirectory": "artifacts/api-server/dist",
-  "installCommand": "pnpm install --frozen-lockfile"
+  "installCommand": "pnpm install --frozen-lockfile",
+  "env": {
+    "VERCEL_GIT_COMMIT_SHA": "@/commit"
+  },
+  "github": {
+    "enabled": true
+  }
 }
