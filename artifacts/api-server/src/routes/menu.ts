@@ -1,10 +1,10 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { db, products } from "@workspace/db";
 
 const router = Router();
 
 // GET /api/menu
-router.get("/menu", async (_req, res) => {
+router.get("/menu", async (_req: Request, res: Response) => {
   try {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
     const allProducts = await db.select().from(products).orderBy(products.sortOrder);
@@ -15,7 +15,7 @@ router.get("/menu", async (_req, res) => {
 });
 
 // GET /api/products
-router.get("/products", async (_req, res) => {
+router.get("/products", async (_req: Request, res: Response) => {
   try {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     const allProducts = await db.select().from(products).orderBy(products.sortOrder);
